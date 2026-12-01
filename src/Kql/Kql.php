@@ -172,7 +172,9 @@ class Kql
 		array $options = []
 	): array {
 		if ($options['pagination'] ?? false) {
-			$collection = $collection->paginate($options['pagination']);
+			// `paginate()` would set the pagination on the original,
+			// which a model returns again later
+			$collection = $collection->clone()->paginate($options['pagination']);
 		}
 
 		$data = [];
