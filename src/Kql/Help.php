@@ -81,8 +81,6 @@ class Help
 				$call .= ' = ' . var_export($default, true);
 			}
 
-			$p['call'] = $call;
-
 			$params[$name] = compact('name', 'type', 'required', 'default', 'call');
 		}
 
