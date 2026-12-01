@@ -915,7 +915,7 @@ An interceptor also applies to subclasses of its class, so an interceptor for `K
 You can put the class for such a custom interceptor in a plugin for example.
 
 ```php
-class SystemInterceptor extends Kirby\Kql\Interceptors\Interceptor
+class SystemInterceptor extends Kirby\Kql\Interceptor
 {
   public const CLASS_ALIAS = 'system';
 
@@ -937,7 +937,7 @@ Interceptor classes are pretty straight forward. With the `CLASS_ALIAS` you can 
 The `allowedMethods` method must return an array of all methods that can be access for this object. In addition to that you can also create your own custom methods in an interceptor that will then become available in KQL.
 
 ```php
-class SystemInterceptor extends Kirby\Kql\Interceptors\Interceptor
+class SystemInterceptor extends Kirby\Kql\Interceptor
 {
   ...
 
@@ -1000,4 +1000,4 @@ KQL only offers access to data in your site. It does not support any mutations. 
 
 ## License
 
-[MIT](./LICENSE) License © 2020-2023 [Bastian Allgeier](https://getkirby.com)
+[MIT](./LICENSE.md) License © 2020 [Bastian Allgeier](https://getkirby.com)
