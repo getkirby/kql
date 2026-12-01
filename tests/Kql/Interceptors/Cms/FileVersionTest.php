@@ -14,30 +14,26 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(FileVersion::class)]
 class FileVersionTest extends TestCase
 {
-	protected function thumb(FileObject|Asset|null $original = null): FileVersion
-	{
-		$original ??= new FileObject([
-			'filename' => 'test.jpg',
-			'parent'   => new Page(['slug' => 'test']),
-			'content'  => ['alt' => 'Alt text']
-		]);
-
-		return new FileVersion(new FileVersionObject([
-			'original' => $original,
-			'root'     => '/dev/null/test-20x.jpg',
-			'url'      => '/media/test-20x.jpg'
-		]));
-	}
-
 	public function testAltReadsOriginalContentField(): void
 	{
 		$this->assertSame('Alt text', $this->thumb()->alt()->value());
+	}
+
+	public function testOriginalReturnsFile(): void
+	{
+		$this->assertSame('test.jpg', $this->thumb()->original()->filename());
 	}
 
 	public function testRefusesAltWithAssetOriginal(): void
 	{
 		$this->expectException(PermissionException::class);
 		$this->thumb(new Asset('assets/test.jpg'))->alt();
+	}
+
+	public function testRefusesUnlistedAssetMethod(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->thumb()->read();
 	}
 
 	public function testToArrayRendersThumb(): void
@@ -74,14 +70,18 @@ class FileVersionTest extends TestCase
 		}
 	}
 
-	public function testOriginalReturnsFile(): void
+	protected function thumb(FileObject|Asset|null $original = null): FileVersion
 	{
-		$this->assertSame('test.jpg', $this->thumb()->original()->filename());
-	}
+		$original ??= new FileObject([
+			'filename' => 'test.jpg',
+			'parent'   => new Page(['slug' => 'test']),
+			'content'  => ['alt' => 'Alt text']
+		]);
 
-	public function testRefusesUnlistedAssetMethod(): void
-	{
-		$this->expectException(PermissionException::class);
-		$this->thumb()->read();
+		return new FileVersion(new FileVersionObject([
+			'original' => $original,
+			'root'     => '/dev/null/test-20x.jpg',
+			'url'      => '/media/test-20x.jpg'
+		]));
 	}
 }
