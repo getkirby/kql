@@ -585,7 +585,7 @@ console.log(await response.json());
     data: [
       {
         title: "Trees",
-        images: {
+        images: [
           {
             filename: "cheesy-autumn.jpg"
           },
@@ -601,7 +601,7 @@ console.log(await response.json());
           {
             filename: "stay-in-the-car.jpg"
           }
-        }
+        ]
       },
       { ... },
       { ... },
