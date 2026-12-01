@@ -272,37 +272,28 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Photography",
-        url: "/photography"
-      },
-      {
-        title: "Notes",
-        url: "/notes"
-      },
-      {
-        title: "About us",
-        url: "/about"
-      },
-      {
-        title: "Error",
-        url: "/error"
-      },
-      {
-        title: "Home",
-        url: "/"
-      }
-    ],
-    pagination: {
-      page: 1,
-      pages: 1,
-      offset: 0,
-      limit: 100,
-      total: 5
+  result: [
+    {
+      title: "Photography",
+      url: "/photography"
+    },
+    {
+      title: "Notes",
+      url: "/notes"
+    },
+    {
+      title: "About us",
+      url: "/about"
+    },
+    {
+      title: "Error",
+      url: "/error"
+    },
+    {
+      title: "Home",
+      url: "/"
     }
-  },
+  ],
   status: "ok"
 }
 ```
@@ -333,31 +324,28 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Photography",
-        url: "/photography"
-      },
-      {
-        title: "Notes",
-        url: "/notes"
-      },
-      {
-        title: "About us",
-        url: "/about"
-      },
-      {
-        title: "Error",
-        url: "/error"
-      },
-      {
-        title: "Home",
-        url: "/"
-      }
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Photography",
+      url: "/photography"
+    },
+    {
+      title: "Notes",
+      url: "/notes"
+    },
+    {
+      title: "About us",
+      url: "/about"
+    },
+    {
+      title: "Error",
+      url: "/error"
+    },
+    {
+      title: "Home",
+      url: "/"
+    }
+  ],
   status: "ok"
 }
 ```
@@ -389,18 +377,15 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Photography",
-      },
-      {
-        title: "Notes",
-      },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Photography",
+    },
+    {
+      title: "Notes",
+    },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -430,18 +415,15 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "PHOTOGRAPHY",
-      },
-      {
-        title: "NOTES",
-      },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "PHOTOGRAPHY",
+    },
+    {
+      title: "NOTES",
+    },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -478,22 +460,19 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Explore the universe",
-        upperCaseTitle: "EXPLORE THE UNIVERSE",
-        lowerCaseTitle: "explore the universe",
-        guid: "notes/explore-the-universe",
-        date: "21.04.2018",
-        timestamp: 1524316200
-      },
-      { ... },
-      { ... },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Explore the universe",
+      upperCaseTitle: "EXPLORE THE UNIVERSE",
+      lowerCaseTitle: "explore the universe",
+      guid: "notes/explore-the-universe",
+      date: "21.04.2018",
+      timestamp: 1524316200
+    },
+    { ... },
+    { ... },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -526,24 +505,21 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Trees",
-        images: [
-          "photography/trees/cheesy-autumn.jpg",
-          "photography/trees/last-tree-standing.jpg",
-          "photography/trees/monster-trees-in-the-fog.jpg",
-          "photography/trees/sharewood-forest.jpg",
-          "photography/trees/stay-in-the-car.jpg"
-        ]
-      },
-      { ... },
-      { ... },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Trees",
+      images: [
+        "photography/trees/cheesy-autumn.jpg",
+        "photography/trees/last-tree-standing.jpg",
+        "photography/trees/monster-trees-in-the-fog.jpg",
+        "photography/trees/sharewood-forest.jpg",
+        "photography/trees/stay-in-the-car.jpg"
+      ]
+    },
+    { ... },
+    { ... },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -581,34 +557,31 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Trees",
-        images: [
-          {
-            filename: "cheesy-autumn.jpg"
-          },
-          {
-            filename: "last-tree-standing.jpg"
-          },
-          {
-            filename: "monster-trees-in-the-fog.jpg"
-          },
-          {
-            filename: "sharewood-forest.jpg"
-          },
-          {
-            filename: "stay-in-the-car.jpg"
-          }
-        ]
-      },
-      { ... },
-      { ... },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Trees",
+      images: [
+        {
+          filename: "cheesy-autumn.jpg"
+        },
+        {
+          filename: "last-tree-standing.jpg"
+        },
+        {
+          filename: "monster-trees-in-the-fog.jpg"
+        },
+        {
+          filename: "sharewood-forest.jpg"
+        },
+        {
+          filename: "stay-in-the-car.jpg"
+        }
+      ]
+    },
+    { ... },
+    { ... },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -617,11 +590,11 @@ console.log(await response.json());
 
 ### Pagination
 
-Whenever you query a collection (pages, files, users, roles, languages) you can limit the resultset and also paginate through entries. You've probably already seen the pagination object in the results above. It is included in all results for collections, even if you didn't specify any pagination settings.
+Whenever you query a collection (pages, files, users, roles, languages) with a `select`, you can paginate through its entries with the `pagination` option. The result then holds the entries in `data` and the pagination details in `pagination`. Without the option, the result is the plain list of all entries.
 
 #### `limit`
 
-You can specify a custom limit with the limit option. The default limit for collections is 100 entries.
+The `limit` option sets the number of entries per page. If you only pass a `page`, each page has 20 entries.
 
 ```js
 const response = await fetch(api, {
@@ -733,7 +706,7 @@ console.log(await response.json());
 
 ### Pagination in Subqueries
 
-Pagination settings also work for subqueries.
+Pagination settings also work for subqueries. Each paginated subquery returns its own `data` and `pagination`.
 
 ```js
 const response = await fetch(api, {
@@ -745,7 +718,6 @@ const response = await fetch(api, {
       images: {
         query: "page.images",
         pagination: {
-          page: 2,
           limit: 5,
         },
         select: {
