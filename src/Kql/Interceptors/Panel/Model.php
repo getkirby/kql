@@ -15,20 +15,6 @@ class Model extends Interceptor
 		'url',
 	];
 
-	public function __call(string $method, array $args = [])
-	{
-		// only the Panel page and file have a drag text
-		if (
-			strtolower($method) === 'dragtext' &&
-			$this->isAllowedMethod($method) === true &&
-			method_exists($this->object, 'dragText') === false
-		) {
-			return null;
-		}
-
-		return parent::__call($method, $args);
-	}
-
 	public function allowedMethods(): array
 	{
 		return [
@@ -37,5 +23,17 @@ class Model extends Interceptor
 			'path',
 			'url',
 		];
+	}
+
+	/**
+	 * Only the Panel page and file have a drag text
+	 */
+	protected function dragText(...$args)
+	{
+		if (method_exists($this->object, 'dragText') === false) {
+			return null;
+		}
+
+		return $this->object->dragText(...$args);
 	}
 }
