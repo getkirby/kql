@@ -10,10 +10,8 @@ use ReflectionMethod;
  * Providing help information about
  * queried objects, methods, arrays...
  *
- * @author    Bastian Allgeier <bastian@getkirby.com>
- * @link      https://getkirby.com
  * @copyright Bastian Allgeier
- * @license   https://getkirby.com/license
+ * @license   https://opensource.org/licenses/MIT
  */
 class Help
 {
@@ -80,8 +78,6 @@ class Help
 			if ($required === false && $default !== null) {
 				$call .= ' = ' . var_export($default, true);
 			}
-
-			$p['call'] = $call;
 
 			$params[$name] = compact('name', 'type', 'required', 'default', 'call');
 		}
