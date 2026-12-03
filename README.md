@@ -956,7 +956,7 @@ class SystemInterceptor extends Kirby\Kql\Interceptor
 }
 ```
 
-This custom method can now be used with `kirby.system.isReady` in KQL and will return `yes it is!`. Keep such methods protected and list them in `allowedMethods()`, so `Kirby\Cms\System::isReady` in `kql.methods.blocked` can still block it.
+This custom method can now be used with `kirby.system.isReady` in KQL and will return `yes it is!`. A query only reaches the methods listed in `allowedMethods()`, whether they are public or protected, and `Kirby\Cms\System::isReady` in `kql.methods.blocked` can still block it. Keep such methods protected, so that PHP code calling the interceptor cannot skip these lists either.
 
 ### Unintercepted Classes
 

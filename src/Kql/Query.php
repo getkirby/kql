@@ -17,10 +17,16 @@ class Query extends BaseQuery
 	 * Intercepts the chain of segments called
 	 * on each other by replacing objects with
 	 * their corresponding Interceptor which
-	 * handles blocking calls to restricted methods
+	 * handles blocking calls to restricted methods;
+	 * the query reaches the interceptor through a
+	 * proxy, so that it can only call `__call()`
 	 */
 	public function intercept(mixed $result): mixed
 	{
-		return is_object($result) ? Interceptor::replace($result) : $result;
+		if (is_object($result) === false) {
+			return $result;
+		}
+
+		return new QueryProxy(Interceptor::replace($result));
 	}
 }

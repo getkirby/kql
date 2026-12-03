@@ -13,11 +13,26 @@ use Kirby\Toolkit\Str;
  */
 class Kql
 {
+	/**
+	 * Calls the method on the model like a query does:
+	 * an interceptor only through its `__call()`, so that
+	 * a selected key cannot reach the interceptor's own
+	 * public methods without the allow and block lists
+	 */
+	protected static function call(object $model, string $method): mixed
+	{
+		if ($model instanceof Interceptor) {
+			return $model->__call($method);
+		}
+
+		return $model->$method();
+	}
+
 	public static function fetch($model, $key, $selection)
 	{
 		// simple key/value
 		if ($selection === true) {
-			return static::render($model->$key());
+			return static::render(static::call($model, $key));
 		}
 
 		// selection without additional query
@@ -26,7 +41,7 @@ class Kql
 			empty($selection['query']) === true
 		) {
 			return static::select(
-				$model->$key(),
+				static::call($model, $key),
 				$selection['select'] ?? null,
 				$selection['options'] ?? []
 			);

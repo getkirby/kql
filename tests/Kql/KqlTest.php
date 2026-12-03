@@ -6,6 +6,7 @@ use Exception;
 use Kirby\Cms\Page;
 use Kirby\Exception\PermissionException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 
 #[CoversClass(Kql::class)]
@@ -122,11 +123,39 @@ class KqlTest extends TestCase
 		$this->assertSame(['projects', 'about', 'contact'], $result);
 	}
 
+	public function testRunCoreFieldMethodNamedLikeInterceptorMethod(): void
+	{
+		// `replace` is a core field method and
+		// a static method of the interceptor
+		$this->assertSame('Test Site', Kql::run('site.title.replace'));
+	}
+
 	public function testRunForbiddenMethod(): void
 	{
 		$this->expectException(PermissionException::class);
 		$this->expectExceptionMessage('The method "Kirby\Cms\Page::delete()" is not allowed in the API context');
 		Kql::run('site.children.first.delete');
+	}
+
+	public static function interceptorHelperProvider(): array
+	{
+		return [
+			['site.toArray', 'Kirby\Cms\Site::toArray()'],
+			['site.title.__debugInfo', 'Kirby\Content\Field::__debugInfo()'],
+			['site.title.allowedMethods', 'Kirby\Content\Field::allowedMethods()'],
+			['site.title.class("Kirby\\Cms\\Page")', 'Kirby\Content\Field::class()'],
+			['site.title.isAllowedMethod("value")', 'Kirby\Content\Field::isAllowedMethod()'],
+			['site.title.toResponse', 'Kirby\Content\Field::toResponse()'],
+		];
+	}
+
+	#[DataProvider('interceptorHelperProvider')]
+	public function testRunInterceptorHelper(string $query, string $method): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $method . '" is not allowed in the API context');
+
+		Kql::run($query);
 	}
 
 	public function testRunInterceptorMethodWithBlockedConfig(): void
@@ -216,6 +245,23 @@ class KqlTest extends TestCase
 		]);
 
 		$this->assertSame('/about', $result['test']['url']);
+	}
+
+	public static function selectInterceptorHelperProvider(): array
+	{
+		return [
+			[['query' => 'site', 'select' => ['toArray']], 'Kirby\Cms\Site::toArray()'],
+			[['query' => 'site', 'select' => ['title' => ['select' => ['toResponse']]]], 'Kirby\Content\Field::toResponse()'],
+		];
+	}
+
+	#[DataProvider('selectInterceptorHelperProvider')]
+	public function testSelectInterceptorHelper(array $input, string $method): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $method . '" is not allowed in the API context');
+
+		Kql::run($input);
 	}
 
 	public function testSelectWithAlias(): void
