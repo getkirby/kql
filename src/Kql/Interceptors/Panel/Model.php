@@ -36,4 +36,17 @@ class Model extends Interceptor
 
 		return $this->object->dragText(...$args);
 	}
+
+	/**
+	 * Kirby runs image settings as queries and string
+	 * templates, unless they hide the thumbnail
+	 */
+	protected function image($settings = null, ...$args)
+	{
+		if ($settings !== false && $settings !== 'icon') {
+			$settings = [];
+		}
+
+		return $this->object->image($settings, ...$args);
+	}
 }

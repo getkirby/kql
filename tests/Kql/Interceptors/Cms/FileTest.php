@@ -57,6 +57,25 @@ class FileTest extends TestCase
 		$this->assertIsArray($this->file()->exif());
 	}
 
+	public function testSrcsetDropsBinOption(): void
+	{
+		$this->file()->srcset(['1x' => ['width' => 2, 'bin' => 'convert']]);
+
+		$jobs = glob(static::TMP . '/media/pages/test/*/.jobs/*.json');
+
+		$this->assertSame(
+			['width' => 2, 'filename' => 'image.png'],
+			json_decode(file_get_contents($jobs[0]), true)
+		);
+	}
+
+	public function testThumbDropsBinOption(): void
+	{
+		$thumb = $this->file()->thumb(['width' => 2, 'interlace' => true, 'bin' => 'convert']);
+
+		$this->assertSame(['width' => 2, 'interlace' => true], $thumb->modifications());
+	}
+
 	public function testToArray(): void
 	{
 		$result = $this->file()->toArray();

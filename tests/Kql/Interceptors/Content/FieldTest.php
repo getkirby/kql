@@ -5,6 +5,7 @@ namespace Kirby\Kql\Interceptors\Content;
 use Kirby\Cms\Blocks;
 use Kirby\Content\Field as FieldObject;
 use Kirby\Exception\PermissionException;
+use Kirby\Kql\Kql;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,10 +54,12 @@ class FieldTest extends TestCase
 		return [
 			['getMethod'],
 			['hasMethod'],
+			['isValid'],
 			['kirby'],
 			['model'],
 			['parent'],
 			['toEnum'],
+			['v'],
 		];
 	}
 
@@ -206,6 +209,14 @@ class FieldTest extends TestCase
 
 		$object = new FieldObject($this->app->site(), 'test', 'model.children.first.slug');
 		$this->assertSame('projects', (string)$this->call(object: $object, method: 'query'));
+	}
+
+	public function testQueryInCallbackRefusesBlockedMethod(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\App::option()" is not allowed in the API context');
+
+		Kql::run('site.foo.callback((field) => field.or("kirby.option(\'secret\')").query)');
 	}
 
 	public static function queryMethodProvider(): array

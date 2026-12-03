@@ -3,6 +3,7 @@
 namespace Kirby\Kql\Interceptors\Cms;
 
 use Kirby\Cms\File as FileObject;
+use Kirby\Kql\Interceptor;
 
 class FileVersion extends File
 {
@@ -19,7 +20,8 @@ class FileVersion extends File
 		if (
 			method_exists($this->object, $method) === false &&
 			method_exists($this->object->asset(), $method) === false &&
-			$this->object->original() instanceof FileObject
+			$this->object->original() instanceof FileObject &&
+			Interceptor::replace($this->object->original())->isAllowedMethod('content') === true
 		) {
 			return $this->object->original()->content()->get($method);
 		}
