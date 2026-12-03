@@ -2,6 +2,7 @@
 
 namespace Kirby\Kql\Interceptors\Content;
 
+use Closure;
 use Kirby\Cms\HasMethods;
 use Kirby\Cms\Site;
 use Kirby\Content\Field as FieldObject;
@@ -12,6 +13,7 @@ use Kirby\Kql\Query;
 use ReflectionClass;
 use ReflectionMethod;
 use Throwable;
+use WeakMap;
 
 class Field extends Interceptor
 {
@@ -26,6 +28,28 @@ class Field extends Interceptor
 		'toenum'
 	];
 	public const CLASS_ALIAS = 'field';
+
+	/**
+	 * Lowercase names of the core field methods that render
+	 * the field value as KirbyText, Markdown or blocks, or
+	 * parse it into fields, models or links; KQL only runs
+	 * them on values from the content, not on values that
+	 * a query supplies, e.g. with `or("…")`
+	 */
+	public const CONTENT_METHODS = [
+		'excerpt',
+		'kirbytags',
+		'kirbytext',
+		'kirbytextinline',
+		'markdown',
+		'permalinkstourls',
+		'toblocks',
+		'toentries',
+		'tolayouts',
+		'tolink',
+		'toobject',
+		'tostructure'
+	];
 
 	/**
 	 * Lowercase names of the core field method aliases,
@@ -63,12 +87,65 @@ class Field extends Interceptor
 
 	protected static array|null $fieldMethods = null;
 
+	/**
+	 * Fields with a value that a query supplied
+	 */
+	protected static WeakMap|null $fromQuery = null;
+
 	public function __call($method, array $args = [])
+	{
+		$result = $this->callFieldMethod($method, $args);
+
+		// a field keeps a value from the query, and gets
+		// one when the query passes values of its own,
+		// e.g. a fallback to `or("…")`; a field that is
+		// returned as it is keeps where its value is from
+		if (
+			$result instanceof FieldObject &&
+			$result !== $this->object &&
+			in_array($result, $args, true) === false &&
+			(
+				static::isFromQuery($this->object) === true ||
+				static::hasQueryValues($args) === true
+			)
+		) {
+			static::$fromQuery ??= new WeakMap();
+			static::$fromQuery[$result] = true;
+		}
+
+		return $result;
+	}
+
+	public function allowedMethods(): array
+	{
+		return [
+			'exists',
+			'isEmpty',
+			'isNotEmpty',
+			'key',
+			'or',
+			'value'
+		];
+	}
+
+	protected function callFieldMethod(string $method, array $args): mixed
 	{
 		// the block list from the config also covers
 		// core field methods and custom field methods
 		if ($this->isBlockedMethod($method) === true) {
 			$this->forbiddenMethod($method);
+		}
+
+		// even if the allow list from the config lists them,
+		// as they would render or parse a value from the query
+		if (
+			in_array($this->fieldMethodName($method), static::CONTENT_METHODS, true) === true &&
+			static::isFromQuery($this->object) === true &&
+			static::isContentValue($this->object) === false
+		) {
+			throw new PermissionException(
+				message: 'The method "' . $this->object::class . '::' . $method . '()" is not allowed on values from the query in the API context'
+			);
 		}
 
 		// even if the allow list from the config
@@ -98,16 +175,14 @@ class Field extends Interceptor
 		$this->forbiddenMethod($method);
 	}
 
-	public function allowedMethods(): array
+	/**
+	 * Returns the lowercase name of the core
+	 * field method that an alias stands for
+	 */
+	protected function fieldMethodName(string $method): string
 	{
-		return [
-			'exists',
-			'isEmpty',
-			'isNotEmpty',
-			'key',
-			'or',
-			'value'
-		];
+		$name = strtolower($method);
+		return static::FIELD_METHOD_ALIASES[$name] ?? $name;
 	}
 
 	/**
@@ -150,6 +225,33 @@ class Field extends Interceptor
 	}
 
 	/**
+	 * Whether the arguments hold values from the query:
+	 * strings, arrays and closures, or fields with such a value
+	 */
+	protected static function hasQueryValues(array $args): bool
+	{
+		foreach ($args as $arg) {
+			if ($arg instanceof FieldObject) {
+				if (static::isFromQuery($arg) === true) {
+					return true;
+				}
+
+				continue;
+			}
+
+			if (
+				is_string($arg) === true ||
+				is_array($arg) === true ||
+				$arg instanceof Closure
+			) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Blocking a core field method also blocks its aliases
 	 */
 	protected function isBlockedMethod(string $method): bool
@@ -161,6 +263,30 @@ class Field extends Interceptor
 		}
 
 		return parent::isBlockedMethod($method);
+	}
+
+	/**
+	 * Whether the field holds the value that the content
+	 * of its parent holds for it, e.g. when a query
+	 * returns a field from the content
+	 */
+	protected static function isContentValue(FieldObject $field): bool
+	{
+		$parent = $field->parent();
+
+		if ($parent === null || method_exists($parent, 'content') === false) {
+			return false;
+		}
+
+		return $parent->content()->get($field->key())->value() === $field->value();
+	}
+
+	/**
+	 * Whether the value of the field comes from the query
+	 */
+	protected static function isFromQuery(FieldObject $field): bool
+	{
+		return isset(static::$fromQuery[$field]) === true;
 	}
 
 	/**
