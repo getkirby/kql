@@ -27,4 +27,21 @@ class QueryTest extends TestCase
 		$this->expectExceptionMessage('Access to the class "Kirby\Kql\TestObject" is not supported');
 		$query->intercept($object);
 	}
+
+	public function testInterceptAllowedClass(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'kql' => ['classes' => ['allowed' => [TestObject::class]]]
+			]
+		]);
+
+		// an allowed class has no interceptor,
+		// so the query gets the object itself
+		$object = new TestObject();
+		$query  = new Query('test.more');
+
+		$this->assertSame($object, $query->intercept($object));
+		$this->assertSame('no', $query->resolve(['test' => $object]));
+	}
 }
