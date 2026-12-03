@@ -17,7 +17,10 @@ class Model extends Interceptor
 			return $this->callMethod($method, $args);
 		}
 
-		if (method_exists($this->object, $method) === false) {
+		if (
+			method_exists($this->object, $method) === false &&
+			$this->isAllowedMethod('content') === true
+		) {
 			return $this->object->content()->get($method);
 		}
 
@@ -136,6 +139,11 @@ class Model extends Interceptor
 
 	protected function version($versionId = null)
 	{
+		// a version holds the content
+		if ($this->isAllowedMethod('content') === false) {
+			$this->forbiddenMethod('version');
+		}
+
 		// Kirby 3 and 4 return the content field of that name
 		$version = $this->object->version($versionId);
 

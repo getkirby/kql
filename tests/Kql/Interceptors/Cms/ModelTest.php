@@ -48,6 +48,26 @@ class ModelTest extends TestCase
 		$this->assertTrue((new Site($this->app->site()))->permissions()['update']);
 	}
 
+	public function testRefusesTextForContentListedInKqlMethodsBlocked(): void
+	{
+		$app = $this->app->clone(['options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\Page::content']]]]]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Page::text()" is not allowed in the API context');
+
+		(new Page($app->page('projects')))->text();
+	}
+
+	public function testRefusesVersionForContentListedInKqlMethodsBlocked(): void
+	{
+		$app = $this->app->clone(['options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\Page::content']]]]]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Page::version()" is not allowed in the API context');
+
+		(new Page($app->page('projects')))->version();
+	}
+
 	public function testUuidReturnsNullWithContentUuidFalse(): void
 	{
 		$app = $this->app->clone(['options' => ['content' => ['uuid' => false]]]);
