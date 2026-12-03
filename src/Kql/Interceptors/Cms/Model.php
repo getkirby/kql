@@ -103,6 +103,11 @@ abstract class Model extends Interceptor
 		];
 	}
 
+	protected function permissions(): array
+	{
+		return $this->object->guards()->availability();
+	}
+
 	protected function uuid(): string|null
 	{
 		return $this->object->uuid()?->toString();
