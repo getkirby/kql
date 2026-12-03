@@ -19,6 +19,35 @@ class FieldTest extends TestCase
 		FieldObject::$methods = [];
 	}
 
+	/**
+	 * Allows the core methods in the config,
+	 * which must not skip the interceptor either
+	 */
+	protected function allowQueryMethods(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'kql' => ['methods' => ['allowed' => [
+					FieldObject::class . '::query',
+					FieldObject::class . '::replace'
+				]]],
+				'secret' => 'secret'
+			]
+		]);
+	}
+
+	/**
+	 * Calls the method like a query does, as `replace()`
+	 * is a static method of the interceptor in PHP
+	 */
+	protected function call(
+		FieldObject $object,
+		string $method,
+		array $args = []
+	): mixed {
+		return (new Field($object))->__call($method, $args);
+	}
+
 	public static function blockedMethodProvider(): array
 	{
 		return [
@@ -168,6 +197,117 @@ class FieldTest extends TestCase
 		$this->expectExceptionMessage('The method "Kirby\Content\Field::' . $method . '()" is not allowed in the API context');
 
 		$field->$method('test');
+	}
+
+	public function testQuery(): void
+	{
+		$object = new FieldObject($this->app->site(), 'test', 'site.title');
+		$this->assertSame('Test Site', (string)$this->call(object: $object, method: 'query'));
+
+		$object = new FieldObject($this->app->site(), 'test', 'model.children.first.slug');
+		$this->assertSame('projects', (string)$this->call(object: $object, method: 'query'));
+	}
+
+	public static function queryMethodProvider(): array
+	{
+		return [
+			['query', 'kirby.option("secret")'],
+			['QUERY', 'kirby.option("secret")'],
+			['replace', 'Hi {{ kirby.option("secret") }}'],
+			['REPLACE', 'Hi {{ kirby.option("secret") }}'],
+		];
+	}
+
+	#[DataProvider('queryMethodProvider')]
+	public function testQueryMethodRefusesBlockedMethod(string $method, string $value): void
+	{
+		$this->allowQueryMethods();
+
+		$object = new FieldObject($this->app->site(), 'test', $value);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\App::option()" is not allowed in the API context');
+
+		$this->call(object: $object, method: $method);
+	}
+
+	#[DataProvider('queryMethodProvider')]
+	public function testQueryMethodWithBlockedConfig(string $method, string $value): void
+	{
+		$object = new FieldObject($this->app->site(), 'test', $value);
+
+		$this->app->clone([
+			'options' => [
+				'kql' => ['methods' => ['blocked' => [
+					$object::class . '::query',
+					$object::class . '::replace'
+				]]]
+			]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $object::class . '::' . $method . '()" is not allowed in the API context');
+
+		$this->call(object: $object, method: $method);
+	}
+
+	public function testQueryWithExpect(): void
+	{
+		$object = new FieldObject($this->app->site(), 'test', 'site.children');
+
+		$this->assertInstanceOf('Kirby\Cms\Pages', $this->call(object: $object, method: 'query', args: ['Kirby\Cms\Pages']));
+		$this->assertNull($this->call(object: $object, method: 'query', args: ['Kirby\Cms\Site']));
+	}
+
+	public function testQueryWithInvalidQuery(): void
+	{
+		// the core field method returns `null` for any error
+		$object = new FieldObject($this->app->site(), 'test', 'page("missing").title');
+		$this->assertNull($this->call(object: $object, method: 'query'));
+	}
+
+	public function testQueryWithoutParent(): void
+	{
+		$object = new FieldObject(null, 'test', 'site.title');
+		$this->assertSame('Test Site', (string)$this->call(object: $object, method: 'query'));
+	}
+
+	public function testQueryWithoutValue(): void
+	{
+		$object = new FieldObject($this->app->site(), 'test', '');
+		$this->assertNull($this->call(object: $object, method: 'query'));
+	}
+
+	public function testReplace(): void
+	{
+		$object = new FieldObject($this->app->site(), 'test', 'Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages {}');
+		$result = $this->call(object: $object, method: 'replace', args: [['name' => 'Homer']]);
+
+		// like the core method, it returns a new field
+		$this->assertNotSame($object, $result);
+		$this->assertSame('Hi Homer on Test Site with 3 pages {}', $result->value());
+		$this->assertSame('Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages {}', $object->value());
+	}
+
+	public function testReplaceWithFallback(): void
+	{
+		$replace = fn (array $args) => $this->call(
+			object: new FieldObject($this->app->site(), 'test', 'Hi {{ nobody }}'),
+			method: 'replace',
+			args: $args
+		)->value();
+
+		$this->assertSame('Hi ', $replace([]));
+		$this->assertSame('Hi you', $replace([[], 'you']));
+
+		// without a fallback, the placeholder stays
+		$this->assertSame('Hi {{ nobody }}', $replace([[], null]));
+	}
+
+	public function testReplaceWithoutParent(): void
+	{
+		$object = new FieldObject(null, 'test', 'Hi {{ site.title }}');
+		$this->assertSame('Hi Test Site', $this->call(object: $object, method: 'replace')->value());
 	}
 
 	public function testToResponse(): void
