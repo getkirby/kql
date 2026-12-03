@@ -8,6 +8,8 @@ use Kirby\Exception\PermissionException;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClass;
+use ReflectionMethod;
 
 #[CoversClass(Field::class)]
 class FieldTest extends TestCase
@@ -111,9 +113,33 @@ class FieldTest extends TestCase
 		$this->assertSame('HELLO!', $field->shout()->value());
 	}
 
+	/**
+	 * Kirby marks its field method aliases with `@see self::method()`;
+	 * a new or changed alias must be added to the constant
+	 */
+	public function testFieldMethodAliasesMatchKirby(): void
+	{
+		$aliases = [];
+
+		foreach ((new ReflectionClass(FieldObject::class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+			if (
+				str_starts_with($method->getName(), '__') === false &&
+				preg_match('/@see self::(\w+)\(\)/', $method->getDocComment() ?: '', $matches) === 1
+			) {
+				$aliases[strtolower($method->getName())] = strtolower($matches[1]);
+			}
+		}
+
+		$this->assertNotSame([], $aliases, 'Kirby\'s docblocks could not be read');
+
+		ksort($aliases);
+
+		$this->assertSame($aliases, Field::FIELD_METHOD_ALIASES);
+	}
+
 	public function testFieldMethods(): void
 	{
-		$methods = Field::fieldMethods();
+		$methods = (new ReflectionMethod(Field::class, 'fieldMethods'))->invoke(null);
 
 		$this->assertContains('kirbytext', $methods);
 		$this->assertContains('toblocks', $methods);
@@ -122,6 +148,26 @@ class FieldTest extends TestCase
 		$this->assertNotContains('getmethod', $methods);
 		$this->assertNotContains('hasmethod', $methods);
 		$this->assertNotContains('toenum', $methods);
+	}
+
+	public static function helperMethodProvider(): array
+	{
+		return [
+			['fieldMethodAliases'],
+			['fieldMethods'],
+			['isBlockedMethod'],
+		];
+	}
+
+	#[DataProvider('helperMethodProvider')]
+	public function testHelperMethodIsNotReachable(string $method): void
+	{
+		$field = new Field(new FieldObject(null, 'test', 'a'));
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::' . $method . '()" is not allowed in the API context');
+
+		$field->$method('test');
 	}
 
 	public function testToResponse(): void
