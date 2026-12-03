@@ -76,6 +76,8 @@ class Kql
 			return array_map(static::render(...), $value);
 		}
 
+		$value = Interceptor::visible($value);
+
 		if (is_object($value) === true) {
 			// replace actual object with intercepting proxy class
 			$object = Interceptor::replace($value);
@@ -94,8 +96,28 @@ class Kql
 		return $value;
 	}
 
-	public static function run($input, $model = null)
-	{
+	/**
+	 * Runs the query; with `$permissions` set to `true`,
+	 * it only reaches the models that the current user may
+	 * access or list, like in the REST API of the core,
+	 * which the query endpoint of the API does
+	 */
+	public static function run(
+		$input,
+		$model = null,
+		bool|null $permissions = null
+	) {
+		if ($permissions !== null) {
+			$previous = Interceptor::$permissions;
+			Interceptor::$permissions = $permissions;
+
+			try {
+				return static::run($input, $model);
+			} finally {
+				Interceptor::$permissions = $previous;
+			}
+		}
+
 		// string queries
 		if (is_string($input) === true) {
 			$result = static::query($input, $model);
@@ -131,6 +153,8 @@ class Kql
 		array|string|null $select = null,
 		array $options = []
 	) {
+		$data = Interceptor::visible($data);
+
 		if ($select === '?') {
 			return static::help($data);
 		}
