@@ -768,7 +768,10 @@ const response = await fetch(api, {
         },
       },
       about: {
-        text: "page.text.kirbytext",
+        query: "page('about')",
+        select: {
+          text: "page.text.kirbytext",
+        },
       },
     },
   }),
@@ -877,10 +880,17 @@ return [
   'kql' => [
     'interceptors' => [
       'Kirby\Cms\System' => 'SystemInterceptor'
+    ],
+    'methods' => [
+      'allowed' => [
+        'Kirby\Cms\App::system'
+      ]
     ]
   ]
 ];
 ```
+
+The examples in this section and the next one reach the system with `kirby.system`. Queries cannot call `$kirby->system()` by default, so the config also allows `Kirby\Cms\App::system`.
 
 An interceptor also applies to subclasses of its class, so an interceptor for `Kirby\Cms\Page` covers your page models. If several classes in the inheritance chain have an interceptor, the one for the nearest class wins.
 
@@ -941,12 +951,17 @@ return [
       'allowed' => [
         'Kirby\Cms\System'
       ]
+    ],
+    'methods' => [
+      'allowed' => [
+        'Kirby\Cms\App::system'
+      ]
     ]
   ]
 ];
 ```
 
-This will introduce full access to all public class methods, for the class and its subclasses, unless an interceptor applies. This can be very risky though and you should avoid this if possible.
+Queries such as `kirby.system.isLocal` then call the method of the system object directly. This will introduce full access to all public class methods, for the class and its subclasses, unless an interceptor applies. This can be very risky though and you should avoid this if possible.
 
 ### No Mutations
 
