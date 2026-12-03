@@ -2,12 +2,15 @@
 
 namespace Kirby\Kql\Interceptors\Content;
 
+use Closure;
 use Kirby\Cms\App;
 use Kirby\Cms\Site;
+use Kirby\Content\Field as FieldObject;
 use Kirby\Exception\PermissionException;
 use Kirby\Kql\Interceptor;
 use Kirby\Kql\Query;
 use Throwable;
+use WeakMap;
 
 class Field extends Interceptor
 {
@@ -24,6 +27,28 @@ class Field extends Interceptor
 	public const CLASS_ALIAS = 'field';
 
 	/**
+	 * Lowercase names of the core field methods that render
+	 * the field value as KirbyText, Markdown or blocks, or
+	 * parse it into fields, models or links; KQL only runs
+	 * them on values from the content, not on values that
+	 * a query supplies, e.g. with `or("…")`
+	 */
+	public const CONTENT_METHODS = [
+		'excerpt',
+		'kirbytags',
+		'kirbytext',
+		'kirbytextinline',
+		'markdown',
+		'permalinkstourls',
+		'toblocks',
+		'toentries',
+		'tolayouts',
+		'tolink',
+		'toobject',
+		'tostructure'
+	];
+
+	/**
 	 * Core field methods that resolve the field value
 	 * as query or template with a core query, which
 	 * has no interceptor, and the methods of this
@@ -34,12 +59,67 @@ class Field extends Interceptor
 		'replace' => 'replacePlaceholders'
 	];
 
+	/**
+	 * Fields with a value that a query supplied
+	 */
+	protected static WeakMap|null $fromQuery = null;
+
 	public function __call($method, array $args = [])
+	{
+		$result = $this->callFieldMethod($method, $args);
+
+		// a field keeps a value from the query, and gets
+		// one when the query passes values of its own,
+		// e.g. a fallback to `or("…")`; a field that is
+		// returned as it is keeps where its value is from
+		if (
+			$result instanceof FieldObject &&
+			$result !== $this->object &&
+			in_array($result, $args, true) === false &&
+			(
+				static::isFromQuery($this->object) === true ||
+				static::hasQueryValues($args) === true
+			)
+		) {
+			static::$fromQuery ??= new WeakMap();
+			static::$fromQuery[$result] = true;
+		}
+
+		return $result;
+	}
+
+	public function allowedMethods(): array
+	{
+		return [
+			'exists',
+			'isEmpty',
+			'isNotEmpty',
+			'key',
+			'or',
+			'value'
+		];
+	}
+
+	protected function callFieldMethod(string $method, array $args): mixed
 	{
 		// the block list from the config also covers
 		// core field methods and custom field methods
 		if ($this->isBlockedMethod($method) === true) {
 			$this->forbiddenMethod($method);
+		}
+
+		$fieldMethod = $this->fieldMethodName($method);
+
+		// even if the allow list from the config lists them,
+		// as they would render or parse a value from the query
+		if (
+			in_array($fieldMethod, static::CONTENT_METHODS, true) === true &&
+			static::isFromQuery($this->object) === true &&
+			static::isContentValue($this->object) === false
+		) {
+			throw new PermissionException(
+				message: 'The method "' . $this->object::class . '::' . $method . '()" is not allowed on values from the query in the API context'
+			);
 		}
 
 		// even if the allow list from the config
@@ -52,12 +132,6 @@ class Field extends Interceptor
 		if ($this->isAllowedMethod($method) === true) {
 			return $this->callMethod($method, $args);
 		}
-
-		// a custom field method can take over an alias name
-		$name        = strtolower($method);
-		$fieldMethod = isset($this->object::$methods[$name]) === true
-			? $name
-			: strtolower($this->object::$aliases[$name] ?? $name);
 
 		if (in_array($fieldMethod, static::BLOCKED_FIELD_METHODS, true) === true) {
 			$this->forbiddenMethod($method);
@@ -82,16 +156,47 @@ class Field extends Interceptor
 		$this->forbiddenMethod($method);
 	}
 
-	public function allowedMethods(): array
+	/**
+	 * Returns the lowercase name of the core
+	 * field method that an alias stands for;
+	 * a custom field method can take over an alias name
+	 */
+	protected function fieldMethodName(string $method): string
 	{
-		return [
-			'exists',
-			'isEmpty',
-			'isNotEmpty',
-			'key',
-			'or',
-			'value'
-		];
+		$name = strtolower($method);
+
+		if (isset($this->object::$methods[$name]) === true) {
+			return $name;
+		}
+
+		return strtolower($this->object::$aliases[$name] ?? $name);
+	}
+
+	/**
+	 * Whether the arguments hold values from the query:
+	 * strings, arrays and closures, or fields with such a value
+	 */
+	protected static function hasQueryValues(array $args): bool
+	{
+		foreach ($args as $arg) {
+			if ($arg instanceof FieldObject) {
+				if (static::isFromQuery($arg) === true) {
+					return true;
+				}
+
+				continue;
+			}
+
+			if (
+				is_string($arg) === true ||
+				is_array($arg) === true ||
+				$arg instanceof Closure
+			) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	protected function isBlockedMethod(string $method): bool
@@ -106,6 +211,30 @@ class Field extends Interceptor
 		}
 
 		return parent::isBlockedMethod($method);
+	}
+
+	/**
+	 * Whether the field holds the value that the content
+	 * of its parent holds for it, e.g. when a query
+	 * returns a field from the content
+	 */
+	protected static function isContentValue(FieldObject $field): bool
+	{
+		$parent = $field->parent();
+
+		if ($parent === null || method_exists($parent, 'content') === false) {
+			return false;
+		}
+
+		return $parent->content()->get($field->key())->value() === $field->value();
+	}
+
+	/**
+	 * Whether the value of the field comes from the query
+	 */
+	protected static function isFromQuery(FieldObject $field): bool
+	{
+		return isset(static::$fromQuery[$field]) === true;
 	}
 
 	/**
@@ -166,9 +295,10 @@ class Field extends Interceptor
 		array $data = [],
 		string|null $fallback = ''
 	): object {
-		$data = [...$this->queryData(), ...$data];
+		$data  = [...$this->queryData(), ...$data];
+		$field = clone $this->object;
 
-		$this->object->value = preg_replace_callback(
+		$field->value = preg_replace_callback(
 			'!(?:{{|{<|{)(.*?)(?:}}|>}|})!',
 			function (array $match) use ($data, $fallback) {
 				$result   = $this->resolveQuery(trim($match[1]), $data);
@@ -177,10 +307,10 @@ class Field extends Interceptor
 				// without a result, keep the original placeholder
 				return (string)($result ?? $match[0]);
 			},
-			$this->object->value ?? ''
+			$field->value ?? ''
 		);
 
-		return $this->object;
+		return $field;
 	}
 
 	/**

@@ -4,6 +4,7 @@ namespace Kirby\Kql\Interceptors\Content;
 
 use Kirby\Cms\Field as FieldObject;
 use Kirby\Exception\PermissionException;
+use Kirby\Kql\Kql;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,6 +54,30 @@ class FieldTest extends TestCase
 		return (new Field($object))->__call($method, $args);
 	}
 
+	/**
+	 * Adds a page with KirbyText, blocks,
+	 * a structure and a greeting
+	 */
+	protected function content(): void
+	{
+		$this->app = $this->app->clone([
+			'site' => [
+				'children' => [
+					['slug' => 'contact'],
+					[
+						'slug'    => 'about',
+						'content' => [
+							'blocks'   => '[{"type":"text","content":{"text":"Hi"}}]',
+							'items'    => '- title: Item',
+							'greeting' => 'Hi {{ name }}',
+							'text'     => '(link: contact text: Contact)'
+						]
+					]
+				]
+			]
+		]);
+	}
+
 	public static function blockedConfigMethodProvider(): array
 	{
 		return [
@@ -99,6 +124,61 @@ class FieldTest extends TestCase
 		$this->expectExceptionMessage('The method "' . $object::class . '::kt()" is not allowed in the API context');
 
 		(new Field($object))->kt();
+	}
+
+	public function testContentMethodOnContent(): void
+	{
+		$this->content();
+
+		$this->assertStringContainsString('>Contact</a>', Kql::run('page("about").text.kirbytext'));
+		$this->assertStringContainsString('>Contact</a>', Kql::run('page("about").text.kt'));
+		$this->assertStringContainsString('Hi', Kql::run('page("about").blocks.toBlocks.toHtml'));
+		$this->assertSame('Item', Kql::run('page("about").items.toStructure.first.title.kirbytextinline'));
+	}
+
+	public static function contentMethodProvider(): array
+	{
+		return [
+			['excerpt'],
+			['kirbytags'],
+			['kirbytext'],
+			['KIRBYTEXT'],
+			['kirbytextinline'],
+			['kt'],
+			['kti'],
+			['markdown'],
+			['md'],
+			['permalinksToUrls'],
+			['toBlocks'],
+			['toEntries'],
+			['toLayouts'],
+			['toLink'],
+			['toObject'],
+			['toStructure'],
+		];
+	}
+
+	#[DataProvider('contentMethodProvider')]
+	public function testContentMethodOnValueFromQuery(string $method): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::' . $method . '()" is not allowed on values from the query in the API context');
+
+		Kql::run('site.foo.or("(link: contact)").' . $method);
+	}
+
+	public function testContentMethodOnValueFromQueryWithAllowedConfig(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'kql' => ['methods' => ['allowed' => ['Kirby\Content\Field::kirbytext']]]
+			]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('is not allowed on values from the query in the API context');
+
+		Kql::run('site.foo.or("(link: contact)").kirbytext');
 	}
 
 	public function testCustomMethodWithAliasName(): void
@@ -221,8 +301,10 @@ class FieldTest extends TestCase
 		$object = new FieldObject($this->app->site(), 'test', 'Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages');
 		$result = $this->call(object: $object, method: 'replace', args: [['name' => 'Homer']]);
 
-		$this->assertSame($object, $result);
+		// like the core field method, on a copy of the field
+		$this->assertNotSame($object, $result);
 		$this->assertSame('Hi Homer on Test Site with 3 pages', $result->value());
+		$this->assertSame('Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages', $object->value());
 	}
 
 	public function testReplaceWithFallback(): void
@@ -257,5 +339,50 @@ class FieldTest extends TestCase
 		]);
 
 		$this->assertSame('custom', (new Field($object))->v());
+	}
+
+	public static function valueFromContentProvider(): array
+	{
+		return [
+			'field'                  => ['site.title'],
+			'or() with a value'      => ['site.title.or("(link: contact)")'],
+			'or() with a field'      => ['site.foo.or(site.title)'],
+			'field method'           => ['site.title.upper'],
+			'query() with a field'   => ['site.foo.or("site.title").query'],
+			'callback() with a field' => ['site.foo.or("x").callback((field) => site.title)'],
+		];
+	}
+
+	#[DataProvider('valueFromContentProvider')]
+	public function testValueFromContent(string $query): void
+	{
+		$this->assertIsString(Kql::run($query . '.kirbytext'));
+
+		// the field from the content stays usable
+		$this->assertSame('<p>Test Site</p>', Kql::run('site.title.kirbytext'));
+	}
+
+	public static function valueFromQueryProvider(): array
+	{
+		return [
+			'or()'                   => ['site.foo.or("(link: contact)")'],
+			'value()'                => ['site.title.value("(link: contact)")'],
+			'field method'           => ['site.foo.or("(link: contact)").upper'],
+			'field method argument'  => ['site.title.short(4, "(link: contact)")'],
+			'replace() argument'     => ['page("about").greeting.replace([], "(link: contact)")'],
+			'callback()'             => ['site.foo.or("(link: contact)").callback((field) => field)'],
+			'or() with such a field' => ['site.foo.or(site.foo.or("(link: contact)"))'],
+		];
+	}
+
+	#[DataProvider('valueFromQueryProvider')]
+	public function testValueFromQuery(string $query): void
+	{
+		$this->content();
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('::kirbytext()" is not allowed on values from the query in the API context');
+
+		Kql::run($query . '.kirbytext');
 	}
 }
