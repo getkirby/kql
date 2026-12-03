@@ -15,11 +15,6 @@ namespace Kirby\Kql;
  */
 final class QueryProxy
 {
-	public function __call(string $method, array $args = []): mixed
-	{
-		return $this->interceptor->__call($method, $args);
-	}
-
 	/**
 	 * A query that calls the constructor cannot swap
 	 * the interceptor, as the property is read-only
@@ -27,5 +22,10 @@ final class QueryProxy
 	public function __construct(
 		private readonly Interceptor $interceptor
 	) {
+	}
+
+	public function __call(string $method, array $args = []): mixed
+	{
+		return $this->interceptor->__call($method, $args);
 	}
 }
