@@ -2,6 +2,7 @@
 
 namespace Kirby\Kql\Interceptors\Cms;
 
+use Kirby\Cms\App;
 use Kirby\Exception\PermissionException;
 use Kirby\Kql\Interceptor;
 
@@ -126,5 +127,19 @@ abstract class Model extends Interceptor
 	protected function uuid(): string|null
 	{
 		return $this->object->uuid()?->toString();
+	}
+
+	protected function version($versionId = null)
+	{
+		$version = $this->object->version($versionId);
+
+		if (
+			$version->id()->is('changes') === true &&
+			App::instance()->user() === null
+		) {
+			throw new PermissionException('The changes version is not allowed in the API context without a user');
+		}
+
+		return $version;
 	}
 }
