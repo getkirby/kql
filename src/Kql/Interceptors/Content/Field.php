@@ -2,11 +2,27 @@
 
 namespace Kirby\Kql\Interceptors\Content;
 
+use Kirby\Cms\App;
+use Kirby\Cms\Site;
+use Kirby\Exception\PermissionException;
 use Kirby\Kql\Interceptor;
+use Kirby\Kql\Query;
+use Throwable;
 
 class Field extends Interceptor
 {
 	public const CLASS_ALIAS = 'field';
+
+	/**
+	 * Core field methods that resolve the field value
+	 * as query or template with a core query, which
+	 * has no interceptor, and the methods of this
+	 * interceptor that resolve it with a KQL query
+	 */
+	public const QUERY_METHODS = [
+		'query'   => 'queryValue',
+		'replace' => 'replacePlaceholders'
+	];
 
 	public function __call($method, array $args = [])
 	{
@@ -14,6 +30,13 @@ class Field extends Interceptor
 		// core field methods and custom field methods
 		if ($this->isBlockedMethod($method) === true) {
 			$this->forbiddenMethod($method);
+		}
+
+		// even if the allow list from the config
+		// lists them, as the core methods would
+		// skip the interceptor for the field value
+		if ($query = static::QUERY_METHODS[strtolower($method)] ?? null) {
+			return $this->$query(...$args);
 		}
 
 		if ($this->isAllowedMethod($method) === true) {
@@ -63,6 +86,97 @@ class Field extends Interceptor
 		}
 
 		return parent::isBlockedMethod($method);
+	}
+
+	/**
+	 * Resolves the field value as query like the
+	 * core field method, but with the query of KQL
+	 */
+	protected function queryValue(string|null $expect = null): mixed
+	{
+		if (empty($this->object->value) === true) {
+			return null;
+		}
+
+		$result = $this->resolveQuery($this->object->value, $this->queryData());
+
+		if ($expect !== null && $result instanceof $expect === false) {
+			return null;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Returns the data that the core field methods
+	 * pass to the query of the field value
+	 */
+	protected function queryData(): array
+	{
+		$kirby  = App::instance();
+		$parent = $this->object->parent();
+
+		if ($parent === null) {
+			return [
+				'kirby' => $kirby,
+				'site'  => $kirby->site(),
+				'page'  => $kirby->page()
+			];
+		}
+
+		$data = [
+			'kirby' => $kirby,
+			'site'  => $parent instanceof Site ? $parent : $kirby->site(),
+			'model' => $parent
+		];
+
+		if (defined($parent::class . '::CLASS_ALIAS') === true) {
+			$data[$parent::CLASS_ALIAS] = $parent;
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Replaces the placeholders in the field value
+	 * like the core field method, but resolves
+	 * them with the query of KQL
+	 */
+	protected function replacePlaceholders(
+		array $data = [],
+		string|null $fallback = ''
+	): object {
+		$data = [...$this->queryData(), ...$data];
+
+		$this->object->value = preg_replace_callback(
+			'!(?:{{|{<|{)(.*?)(?:}}|>}|})!',
+			function (array $match) use ($data, $fallback) {
+				$result   = $this->resolveQuery(trim($match[1]), $data);
+				$result ??= $fallback;
+
+				// without a result, keep the original placeholder
+				return (string)($result ?? $match[0]);
+			},
+			$this->object->value ?? ''
+		);
+
+		return $this->object;
+	}
+
+	/**
+	 * Resolves the query like the core field methods,
+	 * which return `null` for any error, except that
+	 * KQL refuses a method
+	 */
+	protected function resolveQuery(string $query, array $data): mixed
+	{
+		try {
+			return Query::factory($query)->resolve($data);
+		} catch (PermissionException $e) {
+			throw $e;
+		} catch (Throwable) {
+			return null;
+		}
 	}
 
 	public function toResponse()
