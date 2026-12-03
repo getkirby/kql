@@ -13,6 +13,7 @@ use Kirby\Cms\File;
 use Kirby\Cms\FileVersion;
 use Kirby\Cms\Language;
 use Kirby\Cms\Page;
+use Kirby\Cms\Pagination;
 use Kirby\Cms\Role;
 use Kirby\Cms\Site;
 use Kirby\Cms\User;
@@ -305,6 +306,10 @@ class InterceptorTest extends TestCase
 			[
 				fn () => new NewsPage(['slug' => 'test']),
 				'Kirby\Kql\Interceptors\Cms\Page'
+			],
+			[
+				fn () => new Pagination(['limit' => 2, 'total' => 5]),
+				'Kirby\Kql\Interceptors\Cms\Pagination'
 			],
 			[
 				fn () => new Role(['name' => 'admin']),
