@@ -16,7 +16,10 @@ abstract class Model extends Interceptor
 			return $this->callMethod($method, $args);
 		}
 
-		if (method_exists($this->object, $method) === false) {
+		if (
+			method_exists($this->object, $method) === false &&
+			$this->isAllowedMethod('content') === true
+		) {
 			return $this->object->content()->get($method);
 		}
 
@@ -131,6 +134,11 @@ abstract class Model extends Interceptor
 
 	protected function version($versionId = null)
 	{
+		// a version holds the content
+		if ($this->isAllowedMethod('content') === false) {
+			$this->forbiddenMethod('version');
+		}
+
 		$version = $this->object->version($versionId);
 
 		if (
