@@ -6,6 +6,7 @@ use Exception;
 use Kirby\Cms\Page;
 use Kirby\Exception\PermissionException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 
 #[CoversClass(\Kirby\Kql\Kql::class)]
@@ -115,6 +116,37 @@ class KqlTest extends TestCase
 		$this->assertSame(['title' => $expected], $result);
 	}
 
+	public function testRunCoreFieldMethodNamedLikeInterceptorMethod(): void
+	{
+		// `replace` is a core field method and
+		// a static method of the interceptor
+		$this->assertSame('Test Site', Kql::run('site.title.replace'));
+	}
+
+	/**
+	 * The field interceptor names the method in lowercase
+	 */
+	public static function interceptorHelperProvider(): array
+	{
+		return [
+			['site.toArray', 'Kirby\Cms\Site::toArray()'],
+			['site.title.__debugInfo', 'Kirby\Content\Field::__debuginfo()'],
+			['site.title.allowedMethods', 'Kirby\Content\Field::allowedmethods()'],
+			['site.title.class("Kirby\\Cms\\Page")', 'Kirby\Content\Field::class()'],
+			['site.title.isAllowedMethod("value")', 'Kirby\Content\Field::isallowedmethod()'],
+			['site.title.toResponse', 'Kirby\Content\Field::toresponse()'],
+		];
+	}
+
+	#[DataProvider('interceptorHelperProvider')]
+	public function testRunInterceptorHelper(string $query, string $method): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $method . '" is not allowed in the API context');
+
+		Kql::run($query);
+	}
+
 	public function testRunInterceptorMethodWithBlockedConfig(): void
 	{
 		$this->app->clone([
@@ -214,6 +246,53 @@ class KqlTest extends TestCase
 		$this->assertSame(2, $result['children']['pagination']['limit']);
 	}
 
+	public function testSelectFromCollectionKeepsPaginationOutOfDerivedCollections(): void
+	{
+		// `limit()` and other collection methods return a copy,
+		// which would carry over a pagination left on the original
+		$result = Kql::run([
+			'queries' => [
+				'latest' => [
+					'query'      => 'site.children',
+					'select'     => 'slug',
+					'pagination' => ['limit' => 1]
+				],
+				'first' => [
+					'query'  => 'site.children.limit(2)',
+					'select' => 'slug'
+				]
+			]
+		]);
+
+		$this->assertSame([
+			['slug' => 'projects'],
+			['slug' => 'about']
+		], $result['first']);
+	}
+
+	public function testSelectFromCollectionKeepsPaginationToItsQuery(): void
+	{
+		$result = Kql::run([
+			'queries' => [
+				'latest' => [
+					'query'      => 'site.children',
+					'select'     => 'slug',
+					'pagination' => ['limit' => 2]
+				],
+				'all' => [
+					'query'  => 'site.children',
+					'select' => 'slug'
+				]
+			]
+		]);
+
+		$this->assertSame([
+			['slug' => 'projects'],
+			['slug' => 'about'],
+			['slug' => 'contact']
+		], $result['all']);
+	}
+
 	public function testSelectFromObject(): void
 	{
 		$result = Kql::run([
@@ -226,6 +305,23 @@ class KqlTest extends TestCase
 		]);
 
 		$this->assertSame('/about', $result['test']['url']);
+	}
+
+	public static function selectInterceptorHelperProvider(): array
+	{
+		return [
+			[['query' => 'site', 'select' => ['toArray']], 'Kirby\Cms\Site::toArray()'],
+			[['query' => 'site', 'select' => ['title' => ['select' => ['toResponse']]]], 'Kirby\Content\Field::toresponse()'],
+		];
+	}
+
+	#[DataProvider('selectInterceptorHelperProvider')]
+	public function testSelectInterceptorHelper(array $input, string $method): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $method . '" is not allowed in the API context');
+
+		Kql::run($input);
 	}
 
 	public function testSelectWithBoolean(): void

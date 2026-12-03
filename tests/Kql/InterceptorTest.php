@@ -11,6 +11,7 @@ use Kirby\Cms\FileBlueprint;
 use Kirby\Cms\FileVersion;
 use Kirby\Cms\Page;
 use Kirby\Cms\PageBlueprint;
+use Kirby\Cms\Pagination;
 use Kirby\Cms\Role;
 use Kirby\Cms\Site;
 use Kirby\Cms\SiteBlueprint;
@@ -298,6 +299,10 @@ class InterceptorTest extends TestCase
 			[
 				new NewsPage(['slug' => 'test']),
 				'Kirby\Kql\Interceptors\Cms\Page'
+			],
+			[
+				new Pagination(['limit' => 2, 'total' => 5]),
+				'Kirby\Kql\Interceptors\Cms\Pagination'
 			],
 			[
 				new Role(['name' => 'admin']),

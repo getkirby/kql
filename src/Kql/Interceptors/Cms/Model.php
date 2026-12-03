@@ -66,16 +66,12 @@ class Model extends Interceptor
 			'apiUrl',
 			'blueprint',
 			'content',
-			'dragText',
 			'exists',
 			'id',
 			'mediaUrl',
 			'modified',
 			'permissions',
 			'panel',
-			'permalink',
-			'previewUrl',
-			'url',
 			'uuid',
 			'version'
 		];
@@ -103,9 +99,17 @@ class Model extends Interceptor
 		return [
 			'parent',
 			'parentId',
-			'parentModel',
 			'site',
 		];
+	}
+
+	/**
+	 * Returns the permissions as array, as the
+	 * permissions object has no interceptor
+	 */
+	protected function permissions(): array
+	{
+		return $this->object->permissions()->toArray();
 	}
 
 	protected function uuid(): string|null
