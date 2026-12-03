@@ -10,11 +10,8 @@ use ReflectionMethod;
  * Providing help information about
  * queried objects, methods, arrays...
  *
- * @package   Kirby KQL
- * @author    Bastian Allgeier <bastian@getkirby.com>
- * @link      https://getkirby.com
  * @copyright Bastian Allgeier
- * @license   https://getkirby.com/license
+ * @license   https://opensource.org/licenses/MIT
  */
 class Help
 {
@@ -57,7 +54,7 @@ class Help
 	public static function forMethod(object $object, string $method): array
 	{
 		$reflection = new ReflectionMethod($object, $method);
-		$returns    = $reflection->getReturnType() ? (string)$reflection->getReturnType(): null;
+		$returns    = $reflection->getReturnType() ? (string)$reflection->getReturnType() : null;
 		$params     = [];
 
 		foreach ($reflection->getParameters() as $param) {
@@ -81,8 +78,6 @@ class Help
 			if ($required === false && $default !== null) {
 				$call .= ' = ' . var_export($default, true);
 			}
-
-			$p['call'] = $call;
 
 			$params[$name] = compact('name', 'type', 'required', 'default', 'call');
 		}

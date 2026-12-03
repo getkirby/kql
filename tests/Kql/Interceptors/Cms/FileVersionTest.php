@@ -16,6 +16,61 @@ class FileVersionTest extends TestCase
 {
 	public const TMP = __DIR__ . '/tmp';
 
+	public function tearDown(): void
+	{
+		Dir::remove(static::TMP);
+	}
+
+	public function testAltReadsOriginalContentField(): void
+	{
+		$this->assertSame('Alt text', $this->thumb()->alt()->value());
+	}
+
+	public function testDimensionsReturnsArray(): void
+	{
+		$this->assertSame([
+			'width'       => 20,
+			'height'      => 10,
+			'ratio'       => 2.0,
+			'orientation' => 'landscape',
+		], $this->thumbOnDisk()->dimensions());
+	}
+
+	public function testOriginalReturnsFile(): void
+	{
+		$this->assertSame('test.jpg', $this->thumb()->original()->filename());
+	}
+
+	public function testRefusesAltWithAssetOriginal(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->thumb(new Asset('assets/test.jpg'))->alt();
+	}
+
+	public function testRefusesUnlistedAssetMethod(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->thumb()->read();
+	}
+
+	public function testToArrayRendersThumb(): void
+	{
+		$thumb = $this->thumbOnDisk();
+
+		$this->assertSame([
+			'extension' => 'png',
+			'filename'  => 'test-20x.png',
+			'height'    => 10,
+			'id'        => 'test/test-20x.png',
+			'mime'      => 'image/png',
+			'niceSize'  => $thumb->niceSize(),
+			'template'  => 'image',
+			'type'      => 'image',
+			'url'       => '/media/test-20x.png',
+			'width'     => 20
+		], $thumb->toArray());
+	}
+
 	protected function thumb(FileObject|Asset|null $original = null): FileVersion
 	{
 		$original ??= new FileObject([
@@ -45,60 +100,5 @@ class FileVersionTest extends TestCase
 			'root'     => static::TMP . '/test-20x.png',
 			'url'      => '/media/test-20x.png'
 		]));
-	}
-
-	public function tearDown(): void
-	{
-		Dir::remove(static::TMP);
-	}
-
-	public function testAltReadsOriginalContentField(): void
-	{
-		$this->assertSame('Alt text', $this->thumb()->alt()->value());
-	}
-
-	public function testDimensionsReturnsArray(): void
-	{
-		$this->assertSame([
-			'width'       => 20,
-			'height'      => 10,
-			'ratio'       => 2.0,
-			'orientation' => 'landscape',
-		], $this->thumbOnDisk()->dimensions());
-	}
-
-	public function testRefusesAltWithAssetOriginal(): void
-	{
-		$this->expectException(PermissionException::class);
-		$this->thumb(new Asset('assets/test.jpg'))->alt();
-	}
-
-	public function testToArrayRendersThumb(): void
-	{
-		$thumb = $this->thumbOnDisk();
-
-		$this->assertSame([
-			'extension' => 'png',
-			'filename'  => 'test-20x.png',
-			'height'    => 10,
-			'id'        => 'test/test-20x.png',
-			'mime'      => 'image/png',
-			'niceSize'  => $thumb->niceSize(),
-			'template'  => 'image',
-			'type'      => 'image',
-			'url'       => '/media/test-20x.png',
-			'width'     => 20
-		], $thumb->toArray());
-	}
-
-	public function testOriginalReturnsFile(): void
-	{
-		$this->assertSame('test.jpg', $this->thumb()->original()->filename());
-	}
-
-	public function testRefusesUnlistedAssetMethod(): void
-	{
-		$this->expectException(PermissionException::class);
-		$this->thumb()->read();
 	}
 }

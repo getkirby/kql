@@ -88,6 +88,8 @@ Given a POST request to: `/api/query`
 
 ## Installation
 
+KQL 4 requires Kirby 6. For Kirby 3, 4 and 5, please use [KQL 3](https://github.com/getkirby/kql/releases/tag/3.0.0).
+
 ### Manual
 
 [Download](https://github.com/getkirby/kql/releases) and copy this repository to `/site/plugins/kql` of your Kirby installation.
@@ -588,7 +590,7 @@ console.log(await response.json());
 
 ### Pagination
 
-Whenever you query a collection (pages, files, users, roles, languages) with a `select`, you can paginate through its entries with the `pagination` option. The result then holds the entries in `data` and the pagination details in `pagination`. Without the option, the result is the plain list of all entries. The exception is a collection that your site already paginates, such as a `latest` collection defined with `$site->children()->paginate(10)`: with a `select`, it always comes with `data` and `pagination`, and `collection("latest").pagination.pages` reads its pagination in a query.
+Whenever you query a collection (pages, files, users, roles, languages), you can paginate through its entries with the `pagination` option. The result then holds the entries in `data` and the pagination details in `pagination`. Without a `select`, `data` holds the entries as the collection renders them, e.g. the ids of pages. Without the option, the result is the plain list of all entries. The exception is a collection that your site already paginates, such as a `latest` collection defined with `$site->children()->paginate(10)`: it always comes with `data` and `pagination`, and `collection("latest").pagination.pages` reads its pagination in a query.
 
 #### `limit`
 
@@ -849,7 +851,7 @@ return [
 ];
 ```
 
-The entry also covers subclasses, so `Kirby\Cms\Page::url` is blocked for your page models as well. Core and custom field methods can be blocked the same way, e.g. with `Kirby\Content\Field::toPages` (`Kirby\Cms\Field::toPages` on Kirby 3). Blocking a core field method also blocks its aliases, such as `kt` for `kirbytext`.
+The entry also covers subclasses, so `Kirby\Cms\Page::url` is blocked for your page models as well. Core and custom field methods can be blocked the same way, e.g. with `Kirby\Content\Field::toPages`. Blocking a core field method also blocks its aliases, such as `kt` for `kirbytext`.
 
 ### Blocking Classes
 
@@ -895,7 +897,7 @@ An interceptor also applies to subclasses of its class, so an interceptor for `K
 You can put the class for such a custom interceptor in a plugin for example.
 
 ```php
-class SystemInterceptor extends Kirby\Kql\Interceptors\Interceptor
+class SystemInterceptor extends Kirby\Kql\Interceptor
 {
   public const CLASS_ALIAS = 'system';
 
@@ -917,7 +919,7 @@ Interceptor classes are pretty straight forward. With the `CLASS_ALIAS` you can 
 The `allowedMethods` method must return an array of all methods that can be access for this object. In addition to that you can also create your own custom methods in an interceptor that will then become available in KQL.
 
 ```php
-class SystemInterceptor extends Kirby\Kql\Interceptors\Interceptor
+class SystemInterceptor extends Kirby\Kql\Interceptor
 {
   ...
 
@@ -985,4 +987,4 @@ KQL only offers access to data in your site. It does not support any mutations. 
 
 ## License
 
-[MIT](./LICENSE) License © 2020-2023 [Bastian Allgeier](https://getkirby.com)
+[MIT](./LICENSE.md) License © 2020 [Bastian Allgeier](https://getkirby.com)

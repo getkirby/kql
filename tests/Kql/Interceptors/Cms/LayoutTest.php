@@ -19,14 +19,14 @@ class LayoutTest extends TestCase
 		]);
 	}
 
-	public function testUnknownNameReadsAttribute(): void
-	{
-		$this->assertSame('bar', (new Layout($this->layout()))->foo()->value());
-	}
-
 	public function testLayoutColumnRefusesUnknownName(): void
 	{
 		$this->expectException(PermissionException::class);
 		(new LayoutColumn($this->layout()->columns()->first()))->foo();
+	}
+
+	public function testUnknownNameReadsAttribute(): void
+	{
+		$this->assertSame('bar', (new Layout($this->layout()))->foo()->value());
 	}
 }

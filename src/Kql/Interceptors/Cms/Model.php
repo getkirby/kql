@@ -4,7 +4,7 @@ namespace Kirby\Kql\Interceptors\Cms;
 
 use Kirby\Kql\Interceptor;
 
-class Model extends Interceptor
+abstract class Model extends Interceptor
 {
 	public const CLASS_ALIAS = 'model';
 
@@ -77,6 +77,15 @@ class Model extends Interceptor
 		];
 	}
 
+	protected function allowedMethodsForParents()
+	{
+		return [
+			'parent',
+			'parentId',
+			'site',
+		];
+	}
+
 	protected function allowedMethodsForSiblings()
 	{
 		return [
@@ -94,22 +103,9 @@ class Model extends Interceptor
 		];
 	}
 
-	protected function allowedMethodsForParents()
-	{
-		return [
-			'parent',
-			'parentId',
-			'site',
-		];
-	}
-
-	/**
-	 * Returns the permissions as array, as the
-	 * permissions object has no interceptor
-	 */
 	protected function permissions(): array
 	{
-		return $this->object->permissions()->toArray();
+		return $this->object->guards()->availability();
 	}
 
 	protected function uuid(): string|null
