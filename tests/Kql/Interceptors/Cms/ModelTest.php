@@ -2,12 +2,45 @@
 
 namespace Kirby\Kql\Interceptors\Cms;
 
+use Kirby\Cms\User as UserObject;
+use Kirby\Content\Field;
+use Kirby\Exception\PermissionException;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(Model::class)]
 class ModelTest extends TestCase
 {
+	public function testModifiedFormatsWithDateAsDateHandler(): void
+	{
+		$user = new User(new UserObject(['email' => 'homer@example.com']));
+
+		$this->assertMatchesRegularExpression('/^\d{4}$/', $user->modified('Y', 'date'));
+	}
+
+	public function testModifiedRefusesFieldAsDateHandler(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The date handler is not allowed in the API context');
+
+		(new Site($this->app->site()))->modified('Y', new Field(null, 'handler', 'date'));
+	}
+
+	public function testModifiedRefusesStrtoupperAsDateHandler(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The date handler is not allowed in the API context');
+
+		(new Site($this->app->site()))->modified('Y', 'strtoupper');
+	}
+
+	public function testModifiedReturnsTimestampWithoutArguments(): void
+	{
+		$user = new User(new UserObject(['email' => 'homer@example.com']));
+
+		$this->assertIsNumeric($user->modified());
+	}
+
 	public function testPermissionsReturnsArray(): void
 	{
 		$this->app->impersonate('kirby');
