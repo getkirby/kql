@@ -54,4 +54,24 @@ class ModelTest extends TestCase
 
 		$this->assertNull((new Site($app->site()))->uuid());
 	}
+
+	public function testVersionRefusesChangesWithoutUser(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The changes version is not allowed in the API context without a user');
+
+		(new Site($this->app->site()))->version('changes');
+	}
+
+	public function testVersionReturnsChangesForUser(): void
+	{
+		$this->app->impersonate('kirby');
+
+		$this->assertSame('changes', (new Site($this->app->site()))->version('changes')->id()->value());
+	}
+
+	public function testVersionReturnsLatestWithoutUser(): void
+	{
+		$this->assertSame('latest', (new Site($this->app->site()))->version()->id()->value());
+	}
 }
