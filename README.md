@@ -270,37 +270,28 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Photography",
-        url: "/photography"
-      },
-      {
-        title: "Notes",
-        url: "/notes"
-      },
-      {
-        title: "About us",
-        url: "/about"
-      },
-      {
-        title: "Error",
-        url: "/error"
-      },
-      {
-        title: "Home",
-        url: "/"
-      }
-    ],
-    pagination: {
-      page: 1,
-      pages: 1,
-      offset: 0,
-      limit: 100,
-      total: 5
+  result: [
+    {
+      title: "Photography",
+      url: "/photography"
+    },
+    {
+      title: "Notes",
+      url: "/notes"
+    },
+    {
+      title: "About us",
+      url: "/about"
+    },
+    {
+      title: "Error",
+      url: "/error"
+    },
+    {
+      title: "Home",
+      url: "/"
     }
-  },
+  ],
   status: "ok"
 }
 ```
@@ -331,31 +322,28 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Photography",
-        url: "/photography"
-      },
-      {
-        title: "Notes",
-        url: "/notes"
-      },
-      {
-        title: "About us",
-        url: "/about"
-      },
-      {
-        title: "Error",
-        url: "/error"
-      },
-      {
-        title: "Home",
-        url: "/"
-      }
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Photography",
+      url: "/photography"
+    },
+    {
+      title: "Notes",
+      url: "/notes"
+    },
+    {
+      title: "About us",
+      url: "/about"
+    },
+    {
+      title: "Error",
+      url: "/error"
+    },
+    {
+      title: "Home",
+      url: "/"
+    }
+  ],
   status: "ok"
 }
 ```
@@ -387,18 +375,15 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Photography",
-      },
-      {
-        title: "Notes",
-      },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Photography",
+    },
+    {
+      title: "Notes",
+    },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -428,18 +413,15 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "PHOTOGRAPHY",
-      },
-      {
-        title: "NOTES",
-      },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "PHOTOGRAPHY",
+    },
+    {
+      title: "NOTES",
+    },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -476,22 +458,19 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Explore the universe",
-        upperCaseTitle: "EXPLORE THE UNIVERSE",
-        lowerCaseTitle: "explore the universe",
-        guid: "notes/explore-the-universe",
-        date: "21.04.2018",
-        timestamp: 1524316200
-      },
-      { ... },
-      { ... },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Explore the universe",
+      upperCaseTitle: "EXPLORE THE UNIVERSE",
+      lowerCaseTitle: "explore the universe",
+      guid: "notes/explore-the-universe",
+      date: "21.04.2018",
+      timestamp: 1524316200
+    },
+    { ... },
+    { ... },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -524,24 +503,21 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Trees",
-        images: [
-          "photography/trees/cheesy-autumn.jpg",
-          "photography/trees/last-tree-standing.jpg",
-          "photography/trees/monster-trees-in-the-fog.jpg",
-          "photography/trees/sharewood-forest.jpg",
-          "photography/trees/stay-in-the-car.jpg"
-        ]
-      },
-      { ... },
-      { ... },
-      ...
-    ],
-    pagination: { ... }
-  },
+  result: [
+    {
+      title: "Trees",
+      images: [
+        "photography/trees/cheesy-autumn.jpg",
+        "photography/trees/last-tree-standing.jpg",
+        "photography/trees/monster-trees-in-the-fog.jpg",
+        "photography/trees/sharewood-forest.jpg",
+        "photography/trees/stay-in-the-car.jpg"
+      ]
+    },
+    { ... },
+    { ... },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -579,34 +555,31 @@ console.log(await response.json());
 ```js
 {
   code: 200,
-  result: {
-    data: [
-      {
-        title: "Trees",
-        images: {
-          {
-            filename: "cheesy-autumn.jpg"
-          },
-          {
-            filename: "last-tree-standing.jpg"
-          },
-          {
-            filename: "monster-trees-in-the-fog.jpg"
-          },
-          {
-            filename: "sharewood-forest.jpg"
-          },
-          {
-            filename: "stay-in-the-car.jpg"
-          }
+  result: [
+    {
+      title: "Trees",
+      images: [
+        {
+          filename: "cheesy-autumn.jpg"
+        },
+        {
+          filename: "last-tree-standing.jpg"
+        },
+        {
+          filename: "monster-trees-in-the-fog.jpg"
+        },
+        {
+          filename: "sharewood-forest.jpg"
+        },
+        {
+          filename: "stay-in-the-car.jpg"
         }
-      },
-      { ... },
-      { ... },
-      ...
-    ],
-    pagination: { ... }
-  },
+      ]
+    },
+    { ... },
+    { ... },
+    ...
+  ],
   status: "ok"
 }
 ```
@@ -615,11 +588,11 @@ console.log(await response.json());
 
 ### Pagination
 
-Whenever you query a collection (pages, files, users, roles, languages) you can limit the resultset and also paginate through entries. You've probably already seen the pagination object in the results above. It is included in all results for collections, even if you didn't specify any pagination settings.
+Whenever you query a collection (pages, files, users, roles, languages) with a `select`, you can paginate through its entries with the `pagination` option. The result then holds the entries in `data` and the pagination details in `pagination`. Without the option, the result is the plain list of all entries. The exception is a collection that your site already paginates, such as a `latest` collection defined with `$site->children()->paginate(10)`: with a `select`, it always comes with `data` and `pagination`, and `collection("latest").pagination.pages` reads its pagination in a query.
 
 #### `limit`
 
-You can specify a custom limit with the limit option. The default limit for collections is 100 entries.
+The `limit` option sets the number of entries per page. If you only pass a `page`, each page has 20 entries.
 
 ```js
 const response = await fetch(api, {
@@ -731,7 +704,7 @@ console.log(await response.json());
 
 ### Pagination in Subqueries
 
-Pagination settings also work for subqueries.
+Pagination settings also work for subqueries. Each paginated subquery returns its own `data` and `pagination`.
 
 ```js
 const response = await fetch(api, {
@@ -743,7 +716,6 @@ const response = await fetch(api, {
       images: {
         query: "page.images",
         pagination: {
-          page: 2,
           limit: 5,
         },
         select: {
@@ -794,7 +766,10 @@ const response = await fetch(api, {
         },
       },
       about: {
-        text: "page.text.kirbytext",
+        query: "page('about')",
+        select: {
+          text: "page.text.kirbytext",
+        },
       },
     },
   }),
@@ -903,10 +878,17 @@ return [
   'kql' => [
     'interceptors' => [
       'Kirby\Cms\System' => 'SystemInterceptor'
+    ],
+    'methods' => [
+      'allowed' => [
+        'Kirby\Cms\App::system'
+      ]
     ]
   ]
 ];
 ```
+
+The examples in this section and the next one reach the system with `kirby.system`. Queries cannot call `$kirby->system()` by default, so the config also allows `Kirby\Cms\App::system`.
 
 An interceptor also applies to subclasses of its class, so an interceptor for `Kirby\Cms\Page` covers your page models. If several classes in the inheritance chain have an interceptor, the one for the nearest class wins.
 
@@ -967,12 +949,17 @@ return [
       'allowed' => [
         'Kirby\Cms\System'
       ]
+    ],
+    'methods' => [
+      'allowed' => [
+        'Kirby\Cms\App::system'
+      ]
     ]
   ]
 ];
 ```
 
-This will introduce full access to all public class methods, for the class and its subclasses, unless an interceptor applies. This can be very risky though and you should avoid this if possible.
+Queries such as `kirby.system.isLocal` then call the method of the system object directly. This will introduce full access to all public class methods, for the class and its subclasses, unless an interceptor applies. This can be very risky though and you should avoid this if possible.
 
 ### No Mutations
 
