@@ -196,6 +196,26 @@ class FieldTest extends TestCase
 		$this->assertNull($this->call(object: $object, method: 'query'));
 	}
 
+	public static function blockedMethodProvider(): array
+	{
+		return [
+			['isValid'],
+			['ISVALID'],
+			['v'],
+		];
+	}
+
+	#[DataProvider('blockedMethodProvider')]
+	public function testRefusesBlockedFieldMethod(string $method): void
+	{
+		$object = new FieldObject(null, 'test', 'a');
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $object::class . '::' . $method . '()" is not allowed in the API context');
+
+		(new Field($object))->$method();
+	}
+
 	public function testReplace(): void
 	{
 		$object = new FieldObject($this->app->site(), 'test', 'Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages');
@@ -224,5 +244,18 @@ class FieldTest extends TestCase
 	{
 		$object = new FieldObject(null, 'test', 'Hi {{ site.title }}');
 		$this->assertSame('Hi Test Site', $this->call(object: $object, method: 'replace')->value());
+	}
+
+	public function testRunsCustomMethodNamedAfterBlockedAliasV(): void
+	{
+		$object = new FieldObject(null, 'test', 'a');
+
+		$this->app->clone([
+			'fieldMethods' => [
+				'v' => fn (FieldObject $field) => 'custom'
+			]
+		]);
+
+		$this->assertSame('custom', (new Field($object))->v());
 	}
 }

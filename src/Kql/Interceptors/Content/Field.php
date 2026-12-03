@@ -11,6 +11,16 @@ use Throwable;
 
 class Field extends Interceptor
 {
+	/**
+	 * Lowercase names of the core field methods that call
+	 * a validator by a name from the query; `query` and
+	 * `replace` resolve with a KQL query instead,
+	 * see `QUERY_METHODS`
+	 */
+	public const BLOCKED_FIELD_METHODS = [
+		'isvalid'
+	];
+
 	public const CLASS_ALIAS = 'field';
 
 	/**
@@ -41,6 +51,16 @@ class Field extends Interceptor
 
 		if ($this->isAllowedMethod($method) === true) {
 			return $this->callMethod($method, $args);
+		}
+
+		// a custom field method can take over an alias name
+		$name        = strtolower($method);
+		$fieldMethod = isset($this->object::$methods[$name]) === true
+			? $name
+			: strtolower($this->object::$aliases[$name] ?? $name);
+
+		if (in_array($fieldMethod, static::BLOCKED_FIELD_METHODS, true) === true) {
+			$this->forbiddenMethod($method);
 		}
 
 		// field methods
