@@ -2,6 +2,7 @@
 
 namespace Kirby\Kql;
 
+use Kirby\Cms\Page;
 use Kirby\Exception\PermissionException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -15,7 +16,12 @@ class QueryTest extends TestCase
 		$result = $query->intercept('test');
 		$this->assertSame('test', $result);
 
-		// object
+		// object with an interceptor: the query gets a proxy
+		$result = $query->intercept(new Page(['slug' => 'test']));
+		$this->assertInstanceOf(QueryProxy::class, $result);
+		$this->assertSame('test', $result->slug());
+
+		// object without an interceptor
 		$object = new TestObject();
 		$this->expectException(PermissionException::class);
 		$this->expectExceptionMessage('Access to the class "Kirby\Kql\TestObject" is not supported');
