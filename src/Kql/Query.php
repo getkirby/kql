@@ -19,7 +19,9 @@ class Query extends BaseQuery
 	 * their corresponding Interceptor which
 	 * handles blocking calls to restricted methods;
 	 * the query reaches the interceptor through a
-	 * proxy, so that it can only call `__call()`
+	 * proxy, so that it can only call `__call()`,
+	 * while objects of a class in `kql.classes.allowed`
+	 * have no interceptor and are used as they are
 	 */
 	public function intercept(mixed $result): mixed
 	{
@@ -27,6 +29,12 @@ class Query extends BaseQuery
 			return $result;
 		}
 
-		return new QueryProxy(Interceptor::replace($result));
+		$object = Interceptor::replace($result);
+
+		if ($object instanceof Interceptor) {
+			return new QueryProxy($object);
+		}
+
+		return $object;
 	}
 }
