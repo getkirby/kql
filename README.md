@@ -967,6 +967,24 @@ return [
 
 Queries such as `kirby.system.isLocal` then call the method of the system object directly. This will introduce full access to all public class methods, for the class and its subclasses, unless an interceptor applies. This can be very risky though and you should avoid this if possible.
 
+### Values From the Query
+
+KQL renders and parses the values from your content, e.g. with `page.text.kirbytext` or `page.text.toBlocks.toHtml`. It does not do this with values that a query supplies itself, e.g. with `or("…")`, `value("…")` or the arguments of other field methods. The field methods `excerpt`, `kirbytags`, `kirbytext`, `kirbytextinline`, `markdown`, `permalinksToUrls`, `toBlocks`, `toEntries`, `toLayouts`, `toLink`, `toObject` and `toStructure`, and their aliases such as `kt`, refuse such values, even if you allow them in your config.
+
+### Thumbs
+
+Every thumb size writes a thumb job that its URL then renders. Queries can therefore only create thumbs from the presets in the `thumbs.presets` and `thumbs.srcsets` options of your config, e.g. with `file.thumb("card")` or `file.srcset("default")`. `resize`, `crop`, `blur` with a number of pixels, and `thumb` and `srcset` with options of their own are refused.
+
+If everyone who can send queries is trusted, you can allow any thumb in your config:
+
+```php
+return [
+  'kql' => [
+    'thumbs' => true
+  ]
+];
+```
+
 ### No Mutations
 
 KQL only offers access to data in your site. It does not support any mutations. All destructive methods are blocked and cannot be accessed in queries.

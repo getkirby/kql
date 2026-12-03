@@ -2,6 +2,8 @@
 
 namespace Kirby\Kql\Interceptors\Cms;
 
+use Kirby\Cms\App;
+use Kirby\Exception\PermissionException;
 use Kirby\Image\Darkroom;
 
 class File extends Model
@@ -64,9 +66,41 @@ class File extends Model
 		);
 	}
 
+	protected function blur(...$args)
+	{
+		if ($args !== []) {
+			$this->ensureCustomThumbs('blur');
+		}
+
+		return $this->object->blur(...$args);
+	}
+
+	protected function crop(...$args)
+	{
+		$this->ensureCustomThumbs('crop');
+		return $this->object->crop(...$args);
+	}
+
 	protected function dimensions(): array
 	{
 		return $this->object->dimensions()->toArray();
+	}
+
+	/**
+	 * Every size and effect writes a thumb job that its
+	 * URL then renders, so a query may only use the presets
+	 * of the `thumbs.presets` and `thumbs.srcsets` options,
+	 * unless the `kql.thumbs` option allows custom thumbs
+	 */
+	private function ensureCustomThumbs(string $method): void
+	{
+		if (App::instance()->option('kql.thumbs', false) === true) {
+			return;
+		}
+
+		throw new PermissionException(
+			message: 'The method "' . $this->object::class . '::' . $method . '()" only takes the name of a preset in the API context'
+		);
 	}
 
 	protected function exif(): array
@@ -74,9 +108,16 @@ class File extends Model
 		return $this->object->exif()->toArray();
 	}
 
+	protected function resize(...$args)
+	{
+		$this->ensureCustomThumbs('resize');
+		return $this->object->resize(...$args);
+	}
+
 	protected function srcset($sizes = null)
 	{
 		if (is_array($sizes) === true) {
+			$this->ensureCustomThumbs('srcset');
 			$sizes = array_map($this->thumbOptions(...), $sizes);
 		}
 
@@ -85,6 +126,10 @@ class File extends Model
 
 	protected function thumb($options = null)
 	{
+		if (is_array($options) === true) {
+			$this->ensureCustomThumbs('thumb');
+		}
+
 		return $this->object->thumb($this->thumbOptions($options));
 	}
 

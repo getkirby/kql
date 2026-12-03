@@ -717,6 +717,14 @@ class ReadmeTest extends TestCase
 		], $result[0]);
 	}
 
+	public function testThumbs(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('::resize()" only takes the name of a preset in the API context');
+
+		Kql::run('page("photography").children.first.images.first.resize(100)');
+	}
+
 	public function testUninterceptedClass(): void
 	{
 		$app = $this->kqlWithSystem([
@@ -724,5 +732,15 @@ class ReadmeTest extends TestCase
 		]);
 
 		$this->assertSame($app->system()->isLocal(), Kql::run('kirby.system.isLocal'));
+	}
+
+	public function testValuesFromTheQuery(): void
+	{
+		$this->assertSame('<p>Photography</p>', Kql::run('page("photography").title.kirbytext'));
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('::kirbytext()" is not allowed on values from the query in the API context');
+
+		Kql::run('site.foo.or("(image: photo.jpg)").kirbytext');
 	}
 }
