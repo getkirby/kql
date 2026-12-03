@@ -2,6 +2,8 @@
 
 namespace Kirby\Kql\Interceptors\Cms;
 
+use Kirby\Image\Darkroom;
+
 class File extends Model
 {
 	public const CLASS_ALIAS = 'file';
@@ -70,5 +72,38 @@ class File extends Model
 	protected function exif(): array
 	{
 		return $this->object->exif()->toArray();
+	}
+
+	protected function srcset($sizes = null)
+	{
+		if (is_array($sizes) === true) {
+			$sizes = array_map($this->thumbOptions(...), $sizes);
+		}
+
+		return $this->object->srcset($sizes);
+	}
+
+	protected function thumb($options = null)
+	{
+		return $this->object->thumb($this->thumbOptions($options));
+	}
+
+	/**
+	 * Keeps the options that describe the image; Kirby
+	 * hands every other option on to the thumb driver,
+	 * e.g. the path to the binary of ImageMagick
+	 */
+	private function thumbOptions($options)
+	{
+		if (is_array($options) === false) {
+			return $options;
+		}
+
+		return array_intersect_key($options, [
+			...Darkroom::defaultOptions(),
+			'bw'        => true,
+			'greyscale' => true,
+			'interlace' => true,
+		]);
 	}
 }
