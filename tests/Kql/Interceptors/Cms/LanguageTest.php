@@ -14,10 +14,11 @@ class LanguageTest extends TestCase
 	protected function language(): Language
 	{
 		return new Language(new LanguageObject([
-			'code'    => 'de',
-			'default' => true,
-			'locale'  => [LC_ALL => 'de_DE', LC_TIME => 'de_AT'],
-			'name'    => 'Deutsch'
+			'code'         => 'de',
+			'default'      => true,
+			'locale'       => [LC_ALL => 'de_DE', LC_TIME => 'de_AT'],
+			'name'         => 'Deutsch',
+			'translations' => ['readMore' => 'Weiterlesen']
 		]));
 	}
 
@@ -28,7 +29,6 @@ class LanguageTest extends TestCase
 			['guards'],
 			['permissions'],
 			['slugs'],
-			['translations'],
 			['variables'],
 		];
 	}
@@ -55,7 +55,7 @@ class LanguageTest extends TestCase
 		$this->assertSame('ae', $this->language()->rules()['ä']);
 	}
 
-	public function testToArrayLeavesOutRules(): void
+	public function testToArrayLeavesOutRulesAndTranslations(): void
 	{
 		$this->assertSame([
 			'code'      => 'de',
@@ -65,5 +65,13 @@ class LanguageTest extends TestCase
 			'name'      => 'Deutsch',
 			'url'       => '/de'
 		], $this->language()->toArray());
+	}
+
+	public function testTranslationsReturnsStrings(): void
+	{
+		$this->assertSame(
+			['readMore' => 'Weiterlesen'],
+			$this->language()->translations()
+		);
 	}
 }

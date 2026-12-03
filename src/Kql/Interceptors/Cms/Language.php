@@ -9,8 +9,9 @@ class Language extends Interceptor
 {
 	public const CLASS_ALIAS = 'language';
 
-	// `rules` holds every slug rule of the language,
-	// so it is only returned when a query asks for it
+	// `rules` holds every slug rule and `translations` every
+	// custom string of the language, so they are only
+	// returned when a query asks for them
 	protected $toArray = [
 		'code',
 		'direction',
@@ -30,6 +31,7 @@ class Language extends Interceptor
 			'locale',
 			'name',
 			'rules',
+			'translations',
 			'url'
 		];
 	}
