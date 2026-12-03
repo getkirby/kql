@@ -103,7 +103,7 @@ abstract class Model extends Interceptor
 		];
 	}
 
-	protected function permissions()
+	protected function permissions(): array
 	{
 		return $this->object->guards()->availability();
 	}

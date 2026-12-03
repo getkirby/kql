@@ -38,7 +38,7 @@ class Language extends Interceptor
 	 * Names the locale categories, as the values of
 	 * the `LC_*` constants differ between systems
 	 */
-	protected function locale()
+	protected function locale(): array
 	{
 		return Locale::export($this->object->locale());
 	}
