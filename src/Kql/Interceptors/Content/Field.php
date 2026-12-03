@@ -3,7 +3,6 @@
 namespace Kirby\Kql\Interceptors\Content;
 
 use Kirby\Cms\HasMethods;
-use Kirby\Content\Field as FieldObject;
 use Kirby\Content\FieldMethods;
 use Kirby\Kql\Interceptor;
 use ReflectionClass;
@@ -20,7 +19,29 @@ class Field extends Interceptor
 	];
 	public const CLASS_ALIAS = 'field';
 
-	protected static array|null $fieldMethodAliases = null;
+	/**
+	 * Lowercase names of the core field method aliases,
+	 * mapped to the method they call; hardcoded, as reading
+	 * Kirby's `@see self::method()` docblocks would yield no
+	 * aliases with `opcache.save_comments=0`, and blocking
+	 * a method would then no longer block its aliases
+	 */
+	public const FIELD_METHOD_ALIASES = [
+		'bool'  => 'tobool',
+		'esc'   => 'escape',
+		'float' => 'tofloat',
+		'h'     => 'html',
+		'int'   => 'toint',
+		'kt'    => 'kirbytext',
+		'kti'   => 'kirbytextinline',
+		'link'  => 'tolink',
+		'md'    => 'markdown',
+		'model' => 'parent',
+		'sp'    => 'smartypants',
+		'v'     => 'isvalid',
+		'x'     => 'xml',
+	];
+
 	protected static array|null $fieldMethods = null;
 
 	public function __call($method, array $args = [])
@@ -64,38 +85,12 @@ class Field extends Interceptor
 	}
 
 	/**
-	 * Returns the lowercase names of the core field method
-	 * aliases, which Kirby marks with `@see self::method()`,
-	 * mapped to the method they call
-	 * @internal
-	 */
-	public static function fieldMethodAliases(): array
-	{
-		if (static::$fieldMethodAliases !== null) {
-			return static::$fieldMethodAliases;
-		}
-
-		$aliases = [];
-
-		foreach ((new ReflectionClass(FieldObject::class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-			if (
-				str_starts_with($method->getName(), '__') === false &&
-				preg_match('/@see self::(\w+)\(\)/', $method->getDocComment() ?: '', $matches) === 1
-			) {
-				$aliases[strtolower($method->getName())] = strtolower($matches[1]);
-			}
-		}
-
-		return static::$fieldMethodAliases = $aliases;
-	}
-
-	/**
 	 * Returns the lowercase names of all core field methods
 	 * from the `FieldMethods` trait, without the internal
-	 * `HasMethods` helpers and blocked methods
-	 * @internal
+	 * `HasMethods` helpers and blocked methods;
+	 * protected, so that a query cannot call it
 	 */
-	public static function fieldMethods(): array
+	protected static function fieldMethods(): array
 	{
 		if (static::$fieldMethods !== null) {
 			return static::$fieldMethods;
@@ -131,7 +126,7 @@ class Field extends Interceptor
 	 */
 	protected function isBlockedMethod(string $method): bool
 	{
-		$aliasedMethod = static::fieldMethodAliases()[strtolower($method)] ?? null;
+		$aliasedMethod = static::FIELD_METHOD_ALIASES[strtolower($method)] ?? null;
 
 		if ($aliasedMethod !== null && parent::isBlockedMethod($aliasedMethod) === true) {
 			return true;
