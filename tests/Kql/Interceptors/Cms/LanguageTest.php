@@ -3,8 +3,10 @@
 namespace Kirby\Kql\Interceptors\Cms;
 
 use Kirby\Cms\Language as LanguageObject;
+use Kirby\Exception\PermissionException;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(Language::class)]
 class LanguageTest extends TestCase
@@ -17,6 +19,27 @@ class LanguageTest extends TestCase
 			'locale'  => [LC_ALL => 'de_DE', LC_TIME => 'de_AT'],
 			'name'    => 'Deutsch'
 		]));
+	}
+
+	public static function forbiddenMethodProvider(): array
+	{
+		return [
+			['delete'],
+			['guards'],
+			['permissions'],
+			['slugs'],
+			['translations'],
+			['variables'],
+		];
+	}
+
+	#[DataProvider('forbiddenMethodProvider')]
+	public function testForbiddenMethod(string $method): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Language::' . $method . '()" is not allowed in the API context');
+
+		$this->language()->$method();
 	}
 
 	public function testLocaleNamesCategories(): void
