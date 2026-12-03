@@ -214,6 +214,30 @@ class KqlTest extends TestCase
 		$this->assertSame(2, $result['children']['pagination']['limit']);
 	}
 
+	public function testSelectFromCollectionKeepsPaginationOutOfDerivedCollections(): void
+	{
+		// `limit()` and other collection methods return a copy,
+		// which would carry over a pagination left on the original
+		$result = Kql::run([
+			'queries' => [
+				'latest' => [
+					'query'      => 'site.children',
+					'select'     => 'slug',
+					'pagination' => ['limit' => 1]
+				],
+				'first' => [
+					'query'  => 'site.children.limit(2)',
+					'select' => 'slug'
+				]
+			]
+		]);
+
+		$this->assertSame([
+			['slug' => 'projects'],
+			['slug' => 'about']
+		], $result['first']);
+	}
+
 	public function testSelectFromCollectionKeepsPaginationToItsQuery(): void
 	{
 		$result = Kql::run([
