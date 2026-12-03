@@ -30,4 +30,19 @@ class User extends Model
 			]
 		);
 	}
+
+	/**
+	 * Kirby returns the name or else the email
+	 * of the user, past the allow and block lists
+	 */
+	protected function username()
+	{
+		$name = $this->isAllowedMethod('name') === true ? $this->object->name() : null;
+
+		if ($name?->isNotEmpty() === true) {
+			return $name->value();
+		}
+
+		return $this->isAllowedMethod('email') === true ? $this->object->email() : null;
+	}
 }
