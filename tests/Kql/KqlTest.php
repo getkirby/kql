@@ -280,6 +280,40 @@ class KqlTest extends TestCase
 		], $result['all']);
 	}
 
+	public function testSelectFromCollectionWithoutSelect(): void
+	{
+		$result = Kql::run([
+			'query'      => 'site.children',
+			'pagination' => ['limit' => 2, 'page' => 2]
+		]);
+
+		$this->assertSame(['contact'], $result['data']);
+		$this->assertSame(2, $result['pagination']['page']);
+		$this->assertSame(3, $result['pagination']['total']);
+
+		// without the option, the plain list
+		$this->assertSame(
+			['projects', 'about', 'contact'],
+			Kql::run(['query' => 'site.children'])
+		);
+	}
+
+	public function testSelectFromCollectionWithoutSelectInSubquery(): void
+	{
+		$result = Kql::run([
+			'query'  => 'site',
+			'select' => [
+				'children' => [
+					'query'      => 'site.children',
+					'pagination' => ['limit' => 1]
+				]
+			]
+		]);
+
+		$this->assertSame(['projects'], $result['children']['data']);
+		$this->assertSame(3, $result['children']['pagination']['pages']);
+	}
+
 	public function testSelectFromObject(): void
 	{
 		$result = Kql::run([

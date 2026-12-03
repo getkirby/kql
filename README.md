@@ -590,7 +590,7 @@ console.log(await response.json());
 
 ### Pagination
 
-Whenever you query a collection (pages, files, users, roles, languages) with a `select`, you can paginate through its entries with the `pagination` option. The result then holds the entries in `data` and the pagination details in `pagination`. Without the option, the result is the plain list of all entries. The exception is a collection that your site already paginates, such as a `latest` collection defined with `$site->children()->paginate(10)`: it always comes with `data` and `pagination`, and `collection("latest").pagination.pages` reads its pagination in a query.
+Whenever you query a collection (pages, files, users, roles, languages), you can paginate through its entries with the `pagination` option. The result then holds the entries in `data` and the pagination details in `pagination`. Without a `select`, `data` holds the entries as the collection renders them, e.g. the ids of pages. Without the option, the result is the plain list of all entries. The exception is a collection that your site already paginates, such as a `latest` collection defined with `$site->children()->paginate(10)`: it always comes with `data` and `pagination`, and `collection("latest").pagination.pages` reads its pagination in a query.
 
 #### `limit`
 
