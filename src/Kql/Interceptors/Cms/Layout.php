@@ -16,7 +16,7 @@ class Layout extends Model
 	public function __call($method, array $args = [])
 	{
 		if ($this->isAllowedMethod($method) === true) {
-			return $this->object->$method(...$args);
+			return $this->callMethod($method, $args);
 		}
 
 		// the attribute fallback of `Kirby\Cms\Layout::__call()`

@@ -8,10 +8,8 @@ use Kirby\Query\Query as BaseQuery;
  * Extends the core Query class with the KQL-specific
  * functionalities to intercept the segments chain calls
  *
- * @author    Nico Hoffmann <nico@getkirby.com>
- * @link      https://getkirby.com
  * @copyright Bastian Allgeier
- * @license   https://getkirby.com/license
+ * @license   https://opensource.org/licenses/MIT
  */
 class Query extends BaseQuery
 {

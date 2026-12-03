@@ -17,10 +17,8 @@ use Throwable;
  * intercept method calls that are not allowed
  * on the related core class
  *
- * @author    Bastian Allgeier <bastian@getkirby.com>
- * @link      https://getkirby.com
  * @copyright Bastian Allgeier
- * @license   https://getkirby.com/license
+ * @license   https://opensource.org/licenses/MIT
  */
 abstract class Interceptor
 {
