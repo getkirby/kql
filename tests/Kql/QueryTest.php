@@ -4,11 +4,90 @@ namespace Kirby\Kql;
 
 use Kirby\Cms\Page;
 use Kirby\Exception\PermissionException;
+use Kirby\Query\Query as BaseQuery;
+use Kirby\Query\Runners\DefaultRunner;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+class TestRunner extends DefaultRunner
+{
+}
 
 #[CoversClass(\Kirby\Kql\Query::class)]
 class QueryTest extends TestCase
 {
+	public function tearDown(): void
+	{
+		BaseQuery::$cache = [];
+		Query::$cache     = [];
+
+		parent::tearDown();
+	}
+
+	/**
+	 * Sets the query runner and an option
+	 * that queries must not reach
+	 */
+	protected function runner(string $runner): void
+	{
+		$this->app->clone([
+			'options' => [
+				'query'  => ['runner' => $runner === 'ast' ? DefaultRunner::class : 'legacy'],
+				'secret' => 'secret'
+			]
+		]);
+	}
+
+	public function testCacheIsSeparateFromCore(): void
+	{
+		$this->runner('ast');
+
+		// a core query caches its resolver first
+		$query = 'kirby.option("secret")';
+		$this->assertSame('secret', (new BaseQuery($query))->resolve());
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\App::option()" is not allowed in the API context');
+
+		Kql::run($query);
+	}
+
+	public function testCacheIsSeparateFromKql(): void
+	{
+		$this->runner('ast');
+
+		// a KQL query caches its resolver first
+		$query = 'kirby.option("secret")';
+
+		try {
+			Kql::run($query);
+			$this->fail('KQL must refuse the method');
+		} catch (PermissionException) {
+		}
+
+		$this->assertSame('secret', (new BaseQuery($query))->resolve());
+	}
+
+	public function testConstructWithCustomRunner(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'query' => ['runner' => TestRunner::class]
+			]
+		]);
+
+		$this->assertInstanceOf(TestRunner::class, (new Query('site'))->runner);
+	}
+
+	public function testConstructWithLegacyRunner(): void
+	{
+		$this->runner('legacy');
+
+		// the core query keeps the legacy runner
+		$this->assertSame('legacy', (new BaseQuery('site'))->runner);
+		$this->assertInstanceOf(DefaultRunner::class, (new Query('site'))->runner);
+	}
+
 	public function testIntercept(): void
 	{
 		// non-object
@@ -43,5 +122,81 @@ class QueryTest extends TestCase
 
 		$this->assertSame($object, $query->intercept($object));
 		$this->assertSame('no', $query->resolve(['test' => $object]));
+	}
+
+	public static function nestedQueryProvider(): array
+	{
+		$queries = [
+			'null ?? kirby.option("secret")',
+			'false ?: kirby.option("secret")',
+			'true ? kirby.option("secret") : null',
+			'site.foo.or(kirby.option("secret"))',
+			'site.foo.or([kirby.option("secret")])',
+			'site.children.findBy("slug", kirby.option("secret"))',
+			'site.foo.or("kirby.option(\'secret\')").query',
+			'site.foo.or("{{ kirby.option(\'secret\') }}").replace',
+			'site.title.callback((field) => kirby.options)',
+		];
+
+		$cases = [];
+
+		foreach (['legacy', 'ast'] as $runner) {
+			foreach ($queries as $query) {
+				$method = str_contains($query, 'options') ? 'options' : 'option';
+				$cases[$runner . ': ' . $query] = [$runner, $query, 'Kirby\Cms\App::' . $method . '()'];
+			}
+		}
+
+		return $cases;
+	}
+
+	#[DataProvider('nestedQueryProvider')]
+	public function testResolveNestedQuery(
+		string $runner,
+		string $query,
+		string $method
+	): void {
+		$this->runner($runner);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $method . '" is not allowed in the API context');
+
+		Kql::run($query);
+	}
+
+	public static function nestedQueryResultProvider(): array
+	{
+		$queries = [
+			'null ?? site.title'                                         => 'Test Site',
+			'false ?: site.title'                                        => 'Test Site',
+			'true ? site.title : "no"'                                   => 'Test Site',
+			'site.foo.or(site.title)'                                    => 'Test Site',
+			'site.foo.or("fallback")'                                    => 'fallback',
+			'site.children.findBy("slug", site.children.last.slug).slug' => 'contact',
+			'site.foo.or("site.title").query'                            => 'Test Site',
+			'site.foo.or("Hello {{ site.title }}").replace'              => 'Hello Test Site',
+			'site.title.callback((field) => field.upper)'                => 'TEST SITE',
+		];
+
+		$cases = [];
+
+		foreach (['legacy', 'ast'] as $runner) {
+			foreach ($queries as $query => $expected) {
+				$cases[$runner . ': ' . $query] = [$runner, $query, $expected];
+			}
+		}
+
+		return $cases;
+	}
+
+	#[DataProvider('nestedQueryResultProvider')]
+	public function testResolveNestedQueryResult(
+		string $runner,
+		string $query,
+		string $expected
+	): void {
+		$this->runner($runner);
+
+		$this->assertSame($expected, Kql::run($query));
 	}
 }
