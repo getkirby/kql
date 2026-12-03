@@ -16,10 +16,13 @@ use Throwable;
 class Field extends Interceptor
 {
 	/**
-	 * Core field methods that must not be
-	 * called in the API context
+	 * Lowercase names of the core field methods that call
+	 * a class or a validator by a name from the query;
+	 * `query` and `replace` resolve with a KQL query
+	 * instead, see `QUERY_METHODS`
 	 */
 	public const BLOCKED_FIELD_METHODS = [
+		'isvalid',
 		'toenum'
 	];
 	public const CLASS_ALIAS = 'field';
@@ -129,11 +132,13 @@ class Field extends Interceptor
 		foreach ((new ReflectionClass(FieldMethods::class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
 			$name = strtolower($method->getName());
 
+			$aliasedMethod = static::FIELD_METHOD_ALIASES[$name] ?? $name;
+
 			if (
 				$method->isStatic() === true ||
 				str_starts_with($name, '__') === true ||
 				in_array($name, $helpers, true) === true ||
-				in_array($name, static::BLOCKED_FIELD_METHODS, true) === true
+				in_array($aliasedMethod, static::BLOCKED_FIELD_METHODS, true) === true
 			) {
 				continue;
 			}
