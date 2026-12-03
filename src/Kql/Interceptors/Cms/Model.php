@@ -108,6 +108,15 @@ class Model extends Interceptor
 		];
 	}
 
+	/**
+	 * Returns the permissions as array, as the
+	 * permissions object has no interceptor
+	 */
+	protected function permissions(): array
+	{
+		return $this->object->permissions()->toArray();
+	}
+
 	protected function uuid(): string|null
 	{
 		return $this->object->uuid()?->toString();
