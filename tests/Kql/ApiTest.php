@@ -3,6 +3,7 @@
 namespace Kirby\Kql;
 
 use Kirby\Cms\App;
+use Kirby\Cms\ModelPermissions;
 use Kirby\Exception\AuthException;
 use Kirby\Filesystem\Dir;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -27,6 +28,7 @@ class ApiTest extends TestCase
 	{
 		App::instance()->session()->destroy();
 		Dir::remove($this->tmp);
+		ModelPermissions::$cache = [];
 
 		parent::tearDown();
 	}
@@ -46,6 +48,29 @@ class ApiTest extends TestCase
 			'request' => [
 				'body'   => $body,
 				'method' => 'POST'
+			]
+		]);
+	}
+
+	/**
+	 * Adds an editor role that cannot access
+	 * or list other users, and some users
+	 */
+	protected function users(App $app): App
+	{
+		return $app->clone([
+			'roles' => [
+				['name' => 'admin'],
+				[
+					'name'        => 'editor',
+					'permissions' => [
+						'users' => ['access' => false, 'list' => false]
+					]
+				]
+			],
+			'users' => [
+				['email' => 'admin@getkirby.com', 'role' => 'admin'],
+				['email' => 'editor@getkirby.com', 'role' => 'editor']
 			]
 		]);
 	}
@@ -73,6 +98,22 @@ class ApiTest extends TestCase
 		], $app->api()->call(path: 'query', method: 'POST'));
 	}
 
+	public function testQueryChecksPermissions(): void
+	{
+		$app = $this->users($this->request(
+			body: ['query' => 'kirby.users.pluck("email")'],
+			options: ['api' => ['allowImpersonation' => true]]
+		));
+
+		$app->impersonate('editor@getkirby.com');
+
+		$response = $app->api()->call(path: 'query', method: 'POST');
+
+		// like the REST API, the editor only gets themselves
+		$this->assertSame(['editor@getkirby.com'], $response['result']);
+		$this->assertFalse(Interceptor::$permissions);
+	}
+
 	public function testQueryRequiresAuthentication(): void
 	{
 		$app = $this->request(body: ['query' => 'site.title']);
@@ -95,5 +136,20 @@ class ApiTest extends TestCase
 			'result' => 'Test Site',
 			'status' => 'ok'
 		], $app->api()->call(path: 'query', method: 'POST'));
+	}
+
+	public function testQueryWithoutAuthenticationReachesAllModels(): void
+	{
+		$app = $this->users($this->request(
+			body: ['query' => 'kirby.users.pluck("email")'],
+			options: ['kql' => ['auth' => false]]
+		));
+
+		// without authentication, the endpoint is public
+		// and has no user whose permissions could apply
+		$this->assertSame(
+			['admin@getkirby.com', 'editor@getkirby.com'],
+			$app->api()->call(path: 'query', method: 'POST')['result']
+		);
 	}
 }

@@ -104,6 +104,8 @@ composer require getkirby/kql
 
 KQL adds a new `query` API endpoint to your Kirby API (i.e. `yoursite.com/api/query`). This endpoint [requires authentication](https://getkirby.com/docs/guide/api/authentication).
 
+Like the REST API, the endpoint respects the [permissions](https://getkirby.com/docs/guide/users/permissions) of the authenticated user. A page, file or user that their role cannot access is `null` in the result, as if it did not exist. Lists like `site.children` or `kirby.users` only hold the pages, files and users that their role can list.
+
 You can switch off authentication in your config at your own risk:
 
 ```php
@@ -113,6 +115,8 @@ return [
   ]
 ];
 ```
+
+Without authentication, there is no user whose permissions could apply, so anyone can query all pages, files and users that KQL allows. The same goes for the `kql()` helper in your PHP code.
 
 ### Sending POST Requests
 

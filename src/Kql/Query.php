@@ -54,6 +54,8 @@ class Query extends BaseQuery
 	 */
 	public function intercept(mixed $result): mixed
 	{
+		$result = Interceptor::visible($result);
+
 		if (is_object($result) === false) {
 			return $result;
 		}
