@@ -6,6 +6,7 @@ use Exception;
 use Kirby\Cms\App;
 use Kirby\Kql\Interceptors\Cms\Collection;
 use Kirby\Query\Query as BaseQuery;
+use Kirby\Toolkit\Collection as BaseCollection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -174,6 +175,14 @@ class PermissionsTest extends TestCase
 		$this->assertSame([], $this->query('page("about").author.toUsers.pluck("email")'));
 	}
 
+	public function testRolesOnlyHoldTheAccessibleRoles(): void
+	{
+		$this->assertSame(['admin', 'editor'], Kql::run('kirby.roles.pluck("id")'));
+
+		// roles have no `isListable()`, so their `isAccessible()` decides
+		$this->assertSame(['editor'], $this->query('kirby.roles.pluck("id")'));
+	}
+
 	public function testRunRestoresPermissions(): void
 	{
 		$this->query('site.children');
@@ -248,5 +257,17 @@ class PermissionsTest extends TestCase
 		// objects without permissions stay
 		$object = new TestObject();
 		$this->assertSame($object, Interceptor::visible($object));
+	}
+
+	public function testVisibleKeepsItemsWithoutPermissions(): void
+	{
+		Interceptor::$permissions = true;
+
+		$collection = new BaseCollection([
+			'object' => new TestObject(),
+			'string' => 'foo'
+		]);
+
+		$this->assertSame(['object', 'string'], Interceptor::visible($collection)->keys());
 	}
 }
