@@ -90,6 +90,13 @@ class ModelTest extends TestCase
 		$this->assertSame('changes', (new Site($this->app->site()))->version('changes')->id()->value());
 	}
 
+	public function testVersionReturnsChangesWithoutAuth(): void
+	{
+		$app = $this->app->clone(['options' => ['kql' => ['auth' => false]]]);
+
+		$this->assertSame('changes', (new Site($app->site()))->version('changes')->id()->value());
+	}
+
 	public function testVersionReturnsLatestWithoutUser(): void
 	{
 		$this->assertSame('latest', (new Site($this->app->site()))->version()->id()->value());

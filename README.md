@@ -118,7 +118,7 @@ return [
 ];
 ```
 
-Without authentication, there is no user whose permissions could apply, so anyone can query all pages, files and users that KQL allows. The same goes for the `kql()` helper in your PHP code.
+Without authentication, there is no user whose permissions could apply, so anyone can query all pages, files and users that KQL allows, including drafts and unsaved changes. The `kql()` helper in your PHP code also reaches all pages, files and users, but it only returns unsaved changes to logged-in users, unless `kql.auth` is `false`.
 
 ### Sending POST Requests
 
