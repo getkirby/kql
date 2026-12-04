@@ -2,6 +2,7 @@
 
 namespace Kirby\Kql;
 
+use Kirby\Cms\App;
 use Kirby\Query\Query as BaseQuery;
 
 /**
@@ -13,6 +14,48 @@ use Kirby\Query\Query as BaseQuery;
  */
 class Query extends BaseQuery
 {
+	/**
+	 * Global functions of the query that stand for
+	 * the method of the same name of `Kirby\Cms\App`
+	 */
+	public const APP_FUNCTIONS = [
+		'collection',
+		'file',
+		'page',
+		'site',
+		'user',
+		'users'
+	];
+
+	public function __construct(string|null $query = null)
+	{
+		parent::__construct($query);
+
+		$this->runner->global = static::functions();
+	}
+
+	/**
+	 * Returns the global functions of the query, e.g. `users`:
+	 * those of the core call the method of the app through
+	 * its interceptor, so that the allow and block lists
+	 * apply, and like any method, each function only
+	 * returns what the current user may see
+	 */
+	protected static function functions(): array
+	{
+		$functions = [];
+
+		foreach (static::$entries as $name => $function) {
+			if (in_array($name, static::APP_FUNCTIONS, true) === true) {
+				$function = fn (...$args) => Interceptor::replace(App::instance())->__call($name, $args);
+			}
+
+			$functions[$name] = fn (...$args) => Interceptor::visible($function(...$args));
+		}
+
+		return $functions;
+	}
+
 	/**
 	 * Intercepts the chain of segments called
 	 * on each other by replacing objects with
