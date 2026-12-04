@@ -108,6 +108,8 @@ KQL adds a new `query` API endpoint to your Kirby API (i.e. `yoursite.com/api/qu
 
 Like the REST API, the endpoint respects the [permissions](https://getkirby.com/docs/guide/users/permissions) of the authenticated user. A page, file or user that their role cannot access is `null` in the result, as if it did not exist. Lists like `site.children` or `kirby.users` only hold the pages, files and users that their role can list.
 
+Counts and positions still take the pages, files and users into account that the role cannot list. Methods like `indexOf`, `isLast`, `hasNext` or `hasChildren` look at all siblings or children, and a collection that the site paginates itself, e.g. with `kirby.collection()`, keeps the `total` and `pages` of all its items in its pagination. None of them returns the hidden pages, files or users, or any of their data.
+
 You can switch off authentication in your config at your own risk:
 
 ```php
