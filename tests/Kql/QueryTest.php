@@ -5,8 +5,23 @@ namespace Kirby\Kql;
 use Kirby\Cms\Page;
 use Kirby\Exception\PermissionException;
 use Kirby\Query\Query as BaseQuery;
+use Kirby\Query\Runners\DefaultRunner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * A runner that doesn't intercept the query
+ */
+class TestRunner extends DefaultRunner
+{
+	public static function for(BaseQuery $query): static
+	{
+		return new static(
+			global: $query::$entries,
+			cache:  $query::$cache
+		);
+	}
+}
 
 #[CoversClass(Query::class)]
 class QueryTest extends TestCase
@@ -54,6 +69,39 @@ class QueryTest extends TestCase
 		}
 
 		$this->assertSame('secret', (new BaseQuery($query))->resolve());
+	}
+
+	public function testConstructWithCustomRunner(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'query' => ['runner' => TestRunner::class]
+			]
+		]);
+
+		// the core query keeps the custom runner
+		$this->assertInstanceOf(TestRunner::class, (new BaseQuery('site'))->runner);
+		$this->assertNotInstanceOf(TestRunner::class, (new Query('site'))->runner);
+		$this->assertInstanceOf(DefaultRunner::class, (new Query('site'))->runner);
+	}
+
+	public function testCustomRunnerIsIntercepted(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'query'  => ['runner' => TestRunner::class],
+				'secret' => 'secret'
+			]
+		]);
+
+		// the custom runner doesn't intercept a core query
+		$query = 'kirby.option("secret")';
+		$this->assertSame('secret', (new BaseQuery($query))->resolve());
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\App::option()" is not allowed in the API context');
+
+		Kql::run($query);
 	}
 
 	public function testFunctions(): void
