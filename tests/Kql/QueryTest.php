@@ -88,6 +88,51 @@ class QueryTest extends TestCase
 		$this->assertInstanceOf(DefaultRunner::class, (new Query('site'))->runner);
 	}
 
+	public function testFunctions(): void
+	{
+		$this->assertSame('about', Kql::run('page("about").slug'));
+		$this->assertSame(0, Kql::run('users.count'));
+		$this->assertSame('Save', Kql::run('t("save")'));
+
+		// the root model takes precedence over the function
+		$this->assertSame('about', Kql::run('page.slug', $this->app->page('about')));
+		$this->assertSame('Test Site', Kql::run('site.title', $this->app->page('about')));
+	}
+
+	public static function functionProvider(): array
+	{
+		return [
+			['collection("test")', 'collection'],
+			['file("about/test.jpg")', 'file'],
+			['page("about")', 'page'],
+			['page("about").title', 'page'],
+			['user("test@getkirby.com")', 'user'],
+			['users', 'users'],
+			['users.count', 'users'],
+		];
+	}
+
+	/**
+	 * The global functions of the core query stand for
+	 * the methods of the app, so the block list applies
+	 */
+	#[DataProvider('functionProvider')]
+	public function testFunctionWithBlockedMethod(
+		string $query,
+		string $method
+	): void {
+		$this->app->clone([
+			'options' => [
+				'kql' => ['methods' => ['blocked' => ['Kirby\Cms\App::' . $method]]]
+			]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\App::' . $method . '()" is not allowed in the API context');
+
+		Kql::run($query);
+	}
+
 	public function testIntercept(): void
 	{
 		// non-object

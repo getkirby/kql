@@ -143,6 +143,7 @@ class Collection extends Interceptor
 	/**
 	 * Reads an attribute like a query would; Kirby reads it
 	 * from the item itself, past the allow and block lists
+	 * and the permissions of the current user
 	 */
 	protected function itemAttribute($item, $attribute)
 	{
@@ -150,10 +151,10 @@ class Collection extends Interceptor
 
 		// arrays and objects of allowed classes have no interceptor
 		if ($interceptor instanceof Interceptor === false) {
-			return $this->object->getAttribute($item, $attribute);
+			return Interceptor::visible($this->object->getAttribute($item, $attribute));
 		}
 
-		return $interceptor->__call($attribute, []);
+		return Interceptor::visible($interceptor->__call($attribute, []));
 	}
 
 	protected function pluck($attribute, ...$args)
