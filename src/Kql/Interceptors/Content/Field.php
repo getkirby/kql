@@ -66,6 +66,16 @@ class Field extends Interceptor
 
 	public function __call($method, array $args = [])
 	{
+		// a field method passes a clone of the field to a
+		// closure, e.g. `callback()`, so the clone needs to
+		// keep where the value of the field is from
+		if (static::isFromQuery($this->object) === true) {
+			$args = array_map(
+				fn (mixed $arg) => $arg instanceof Closure ? static::markArguments($arg) : $arg,
+				$args
+			);
+		}
+
 		$result = $this->callFieldMethod($method, $args);
 
 		// a field keeps a value from the query, and gets
@@ -81,8 +91,7 @@ class Field extends Interceptor
 				static::hasQueryValues($args) === true
 			)
 		) {
-			static::$fromQuery ??= new WeakMap();
-			static::$fromQuery[$result] = true;
+			static::markFromQuery($result);
 		}
 
 		return $result;
@@ -235,6 +244,32 @@ class Field extends Interceptor
 	protected static function isFromQuery(FieldObject $field): bool
 	{
 		return isset(static::$fromQuery[$field]) === true;
+	}
+
+	/**
+	 * Wraps a closure from the query, so that the
+	 * fields it gets hold a value from the query
+	 */
+	protected static function markArguments(Closure $closure): Closure
+	{
+		return function (mixed ...$args) use ($closure): mixed {
+			foreach ($args as $arg) {
+				if ($arg instanceof FieldObject) {
+					static::markFromQuery($arg);
+				}
+			}
+
+			return $closure(...$args);
+		};
+	}
+
+	/**
+	 * Marks the field as holding a value from the query
+	 */
+	protected static function markFromQuery(FieldObject $field): void
+	{
+		static::$fromQuery ??= new WeakMap();
+		static::$fromQuery[$field] = true;
 	}
 
 	/**
