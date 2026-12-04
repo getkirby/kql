@@ -791,6 +791,8 @@ console.log(await response.json());
 
 KQL is very strict with allowed methods by default. Custom page methods, file methods or model methods are not allowed to make sure you don't miss an important security issue by accident. You can allow additional methods though.
 
+Field methods work differently: queries can call all core and custom field methods, including those from plugins. KQL refuses the core field methods that would run code or render values from the query, but it cannot know what a field method from a plugin does. If one renders content, creates thumbs or fetches URLs, block it with `kql.methods.blocked`, e.g. with `Kirby\Content\Field::myMethod` (see [Blocking Methods](#blocking-methods)).
+
 #### Allow List
 
 The most straight forward way is to define allowed methods in your config.
