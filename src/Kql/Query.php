@@ -4,6 +4,7 @@ namespace Kirby\Kql;
 
 use Kirby\Cms\App;
 use Kirby\Query\Query as BaseQuery;
+use Kirby\Query\Runners\DefaultRunner;
 
 /**
  * Extends the core Query class with the KQL-specific
@@ -27,10 +28,17 @@ class Query extends BaseQuery
 		'users'
 	];
 
+	/**
+	 * KQL always uses the default runner, which intercepts
+	 * every part of the query, whatever runner the
+	 * `query.runner` option sets: a custom runner
+	 * might skip the interceptor
+	 */
 	public function __construct(string|null $query = null)
 	{
 		parent::__construct($query);
 
+		$this->runner         = DefaultRunner::for($this);
 		$this->runner->global = static::functions();
 	}
 
