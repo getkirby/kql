@@ -146,16 +146,6 @@ class FieldTest extends TestCase
 		$field->kt();
 	}
 
-	public function testContentMethodOnContent(): void
-	{
-		$this->content();
-
-		$this->assertStringContainsString('>Contact</a>', Kql::run('page("about").text.kirbytext'));
-		$this->assertStringContainsString('>Contact</a>', Kql::run('page("about").text.kt'));
-		$this->assertStringContainsString('Hi', Kql::run('page("about").blocks.toBlocks.toHtml'));
-		$this->assertSame('Item', Kql::run('page("about").items.toStructure.first.title.kirbytextinline'));
-	}
-
 	public static function contentMethodProvider(): array
 	{
 		return [
@@ -176,6 +166,35 @@ class FieldTest extends TestCase
 			['toObject'],
 			['toStructure'],
 		];
+	}
+
+	#[DataProvider('contentMethodProvider')]
+	public function testContentMethodInCallbackOnValueFromQuery(string $method): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::' . $method . '()" is not allowed on values from the query in the API context');
+
+		Kql::run('site.foo.or("(link: contact)").callback((field) => field.' . $method . ')');
+	}
+
+	public function testContentMethodInNestedCallbackOnValueFromQuery(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::kirbytext()" is not allowed on values from the query in the API context');
+
+		Kql::run('site.foo.or("(link: contact)").callback((field) => field.callback((inner) => inner.kirbytext))');
+	}
+
+	public function testContentMethodOnContent(): void
+	{
+		$this->content();
+
+		$this->assertStringContainsString('>Contact</a>', Kql::run('page("about").text.callback((field) => field.kirbytext)'));
+
+		$this->assertStringContainsString('>Contact</a>', Kql::run('page("about").text.kirbytext'));
+		$this->assertStringContainsString('>Contact</a>', Kql::run('page("about").text.kt'));
+		$this->assertStringContainsString('Hi', Kql::run('page("about").blocks.toBlocks.toHtml'));
+		$this->assertSame('Item', Kql::run('page("about").items.toStructure.first.title.kirbytextinline'));
 	}
 
 	#[DataProvider('contentMethodProvider')]
