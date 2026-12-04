@@ -114,6 +114,7 @@ abstract class Interceptor
 	/**
 	 * Throws exception for accessing a restricted method
 	 * @throws \Kirby\Exception\PermissionException
+	 * @return never
 	 */
 	protected function forbiddenMethod(string $method)
 	{
