@@ -51,7 +51,7 @@ class Collection extends Interceptor
 	/**
 	 * Kirby calls an array that names a method with the items
 	 */
-	private function checkAttribute($attribute)
+	protected function checkAttribute($attribute)
 	{
 		if (is_string($attribute) === false) {
 			throw new PermissionException('The attribute must be a string in the API context');
@@ -144,7 +144,7 @@ class Collection extends Interceptor
 	 * Reads an attribute like a query would; Kirby reads it
 	 * from the item itself, past the allow and block lists
 	 */
-	private function itemAttribute($item, $attribute)
+	protected function itemAttribute($item, $attribute)
 	{
 		$interceptor = is_object($item) === true ? Interceptor::replace($item) : null;
 
