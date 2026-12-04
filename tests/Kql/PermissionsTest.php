@@ -5,7 +5,10 @@ namespace Kirby\Kql;
 use Exception;
 use Kirby\Cms\App;
 use Kirby\Cms\ModelPermissions;
+use Kirby\Kql\Interceptors\Cms\Collection;
+use Kirby\Query\Query as BaseQuery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * With `permissions`, which the query endpoint
@@ -13,8 +16,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * the current user may access or list, like in the
  * REST API of the core
  */
+#[CoversClass(Collection::class)]
 #[CoversClass(Interceptor::class)]
 #[CoversClass(Kql::class)]
+#[CoversClass(Query::class)]
+#[CoversClass(QueryProxy::class)]
 class PermissionsTest extends TestCase
 {
 	public function setUp(): void
@@ -97,6 +103,46 @@ class PermissionsTest extends TestCase
 			['admin@getkirby.com', 'editor@getkirby.com', 'other@getkirby.com'],
 			$this->query('kirby.users.pluck("email")')
 		);
+	}
+
+	public static function inaccessibleModelAsValueProvider(): array
+	{
+		return [
+			['kirby.user("admin@getkirby.com") ? "yes" : "no"', 'no'],
+			['user("admin") ? "yes" : "no"', 'no'],
+			['kirby.user("admin") != null', false],
+			['kirby.user("admin") ?? "none"', 'none'],
+			['site.foo.or(kirby.user("admin@getkirby.com"))', ''],
+			['site.foo.or(kirby.user.next)', ''],
+			['page("secret") ? "yes" : "no"', 'no'],
+			['site.foo.or(site.find("secret"))', ''],
+			['kirby.users.findBy("id", "editor").next ? "yes" : "no"', 'no'],
+			['kirby.users.filterBy("next", "!=", null).count', 0],
+		];
+	}
+
+	/**
+	 * A query that uses a model only as a value, e.g. in a
+	 * condition, gets the same as for a model that does not exist
+	 */
+	#[DataProvider('inaccessibleModelAsValueProvider')]
+	public function testInaccessibleModelAsValue(
+		string $query,
+		mixed $expected
+	): void {
+		$this->assertSame($expected, $this->query($query));
+	}
+
+	public function testInaccessibleModelFromCustomFunction(): void
+	{
+		BaseQuery::$entries['secret'] = fn () => App::instance()->page('secret');
+
+		try {
+			$this->assertNull($this->query('secret'));
+			$this->assertSame('no', $this->query('secret() ? "yes" : "no"'));
+		} finally {
+			unset(BaseQuery::$entries['secret']);
+		}
 	}
 
 	public function testInaccessiblePageIsLikeMissingPage(): void
