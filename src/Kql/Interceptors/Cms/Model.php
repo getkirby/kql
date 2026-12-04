@@ -147,10 +147,12 @@ class Model extends Interceptor
 		// Kirby 3 and 4 return the content field of that name
 		$version = $this->object->version($versionId);
 
+		// without authentication, queries reach all content
 		if (
 			$version instanceof VersionObject &&
 			$version->id()->is('changes') === true &&
-			App::instance()->user() === null
+			App::instance()->user() === null &&
+			App::instance()->option('kql.auth') !== false
 		) {
 			throw new PermissionException('The changes version is not allowed in the API context without a user');
 		}
