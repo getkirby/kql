@@ -94,6 +94,21 @@ class FileTest extends TestCase
 		$this->assertNotEmpty($this->file()->$method(...$args));
 	}
 
+	public function testDimensions(): void
+	{
+		$this->assertSame([
+			'width'       => 4,
+			'height'      => 2,
+			'ratio'       => 2.0,
+			'orientation' => 'landscape',
+		], $this->file()->dimensions());
+	}
+
+	public function testExif(): void
+	{
+		$this->assertIsArray($this->file()->exif());
+	}
+
 	public function testSrcsetDropsBinOption(): void
 	{
 		$this->allowCustomThumbs();

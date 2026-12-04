@@ -200,6 +200,21 @@ class FieldTest extends TestCase
 		Kql::run('site.foo.or("(link: contact)").kirbytext');
 	}
 
+	public function testContentMethodOnValueFromQueryWithoutParent(): void
+	{
+		// a value from the query, on a field without a parent
+		$field = $this->call(
+			object: new FieldObject(null, 'text', 'Hello'),
+			method: 'short',
+			args: [3, '(link: contact)']
+		);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::kirbytext()" is not allowed on values from the query in the API context');
+
+		$this->call(object: $field, method: 'kirbytext');
+	}
+
 	public function testCustomMethodWithAliasName(): void
 	{
 		$object = new FieldObject(null, 'test', 'a');
@@ -315,6 +330,26 @@ class FieldTest extends TestCase
 		(new Field($object))->$method();
 	}
 
+	public static function objectMethodProvider(): array
+	{
+		return [
+			['kirby'],
+			['model'],
+			['parent'],
+		];
+	}
+
+	#[DataProvider('objectMethodProvider')]
+	public function testRefusesObjectMethod(string $method): void
+	{
+		$object = new FieldObject(null, 'test', 'a');
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "' . $object::class . '::' . $method . '()" is not allowed in the API context');
+
+		(new Field($object))->$method();
+	}
+
 	public function testReplace(): void
 	{
 		$object = new FieldObject($this->app->site(), 'test', 'Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages');
@@ -363,12 +398,13 @@ class FieldTest extends TestCase
 	public static function valueFromContentProvider(): array
 	{
 		return [
-			'field'                  => ['site.title'],
-			'or() with a value'      => ['site.title.or("(link: contact)")'],
-			'or() with a field'      => ['site.foo.or(site.title)'],
-			'field method'           => ['site.title.upper'],
-			'query() with a field'   => ['site.foo.or("site.title").query'],
-			'callback() with a field' => ['site.foo.or("x").callback((field) => site.title)'],
+			'field'                     => ['site.title'],
+			'or() with a value'         => ['site.title.or("(link: contact)")'],
+			'or() with a field'         => ['site.foo.or(site.title)'],
+			'field method'              => ['site.title.upper'],
+			'field method with a field' => ['site.title.short(4, site.title)'],
+			'query() with a field'      => ['site.foo.or("site.title").query'],
+			'callback() with a field'   => ['site.foo.or("x").callback((field) => site.title)'],
 		];
 	}
 
@@ -384,13 +420,14 @@ class FieldTest extends TestCase
 	public static function valueFromQueryProvider(): array
 	{
 		return [
-			'or()'                   => ['site.foo.or("(link: contact)")'],
-			'value()'                => ['site.title.value("(link: contact)")'],
-			'field method'           => ['site.foo.or("(link: contact)").upper'],
-			'field method argument'  => ['site.title.short(4, "(link: contact)")'],
-			'replace() argument'     => ['page("about").greeting.replace([], "(link: contact)")'],
-			'callback()'             => ['site.foo.or("(link: contact)").callback((field) => field)'],
-			'or() with such a field' => ['site.foo.or(site.foo.or("(link: contact)"))'],
+			'or()'                           => ['site.foo.or("(link: contact)")'],
+			'value()'                        => ['site.title.value("(link: contact)")'],
+			'field method'                   => ['site.foo.or("(link: contact)").upper'],
+			'field method argument'          => ['site.title.short(4, "(link: contact)")'],
+			'field method with such a field' => ['site.title.short(4, site.foo.or("(link: contact)"))'],
+			'replace() argument'             => ['page("about").greeting.replace([], "(link: contact)")'],
+			'callback()'                     => ['site.foo.or("(link: contact)").callback((field) => field)'],
+			'or() with such a field'         => ['site.foo.or(site.foo.or("(link: contact)"))'],
 		];
 	}
 

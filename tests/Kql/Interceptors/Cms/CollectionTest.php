@@ -2,8 +2,10 @@
 
 namespace Kirby\Kql\Interceptors\Cms;
 
+use Kirby\Cms\Collection as CollectionObject;
 use Kirby\Cms\Page as PageObject;
 use Kirby\Cms\Pages as PagesObject;
+use Kirby\Content\Field;
 use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\PermissionException;
 use Kirby\Kql\Kql;
@@ -12,14 +14,78 @@ use Kirby\Query\Runners\DefaultRunner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+#[CoversClass(Blocks::class)]
 #[CoversClass(Collection::class)]
+#[CoversClass(Files::class)]
+#[CoversClass(Layouts::class)]
 #[CoversClass(Pages::class)]
+#[CoversClass(Structure::class)]
 #[CoversClass(Users::class)]
 class CollectionTest extends TestCase
 {
 	public function tearDown(): void
 	{
 		PageObject::$methods = [];
+	}
+
+	public static function closureQueryProvider(): array
+	{
+		return [
+			['site.children.filterBy((page) => page.slug == "about")', ['about']],
+			['site.children.filterBy([[(page) => page.slug == "about"]])', ['about']],
+			['site.children.groupBy((page) => page.template)', ['default']],
+			['site.children.sortBy((page) => page.slug, "desc")', ['projects', 'contact', 'about']],
+		];
+	}
+
+	#[DataProvider('closureQueryProvider')]
+	public function testAppliesClosure(string $query, array $expected): void
+	{
+		$this->assertSame($expected, Kql::run($query));
+	}
+
+	public function testBlocksToArray(): void
+	{
+		$field  = new Field(null, 'blocks', json_encode([
+			['type' => 'text', 'content' => ['text' => 'Hello']]
+		]));
+		$blocks = new Blocks($field->toBlocks());
+		$result = $blocks->toArray();
+
+		$this->assertCount(1, $result);
+		$this->assertSame('text', $result[0]['type']);
+		$this->assertSame(['text' => 'Hello'], $result[0]['content']);
+	}
+
+	public function testBlocksToHtml(): void
+	{
+		$field  = new Field(null, 'blocks', json_encode([
+			['type' => 'text', 'content' => ['text' => 'Hello']]
+		]));
+		$blocks = new Blocks($field->toBlocks());
+
+		$this->assertSame('Hello', $blocks->toHtml());
+	}
+
+	public function testFilesTemplate(): void
+	{
+		$app = $this->app->clone([
+			'site' => [
+				'children' => [
+					[
+						'slug'  => 'a',
+						'files' => [
+							['filename' => 'a.jpg', 'content' => ['template' => 'cover']],
+							['filename' => 'b.jpg']
+						]
+					]
+				]
+			]
+		]);
+
+		$files = new Files($app->page('a')->files());
+
+		$this->assertSame(['a/a.jpg'], $files->template('cover')->keys());
 	}
 
 	public function testFilterByAppliesArrayOfFilters(): void
@@ -110,6 +176,13 @@ class CollectionTest extends TestCase
 		$this->assertSame('a', $pages->findBy('secret', 'field')->id());
 	}
 
+	public function testFindByReturnsNullWithoutMatch(): void
+	{
+		$pages = new Pages($this->app->site()->children());
+
+		$this->assertNull($pages->findBy('slug', 'missing'));
+	}
+
 	public static function groupByCaseProvider(): array
 	{
 		return [
@@ -154,6 +227,28 @@ class CollectionTest extends TestCase
 		$this->expectExceptionMessage('Invalid grouping value for key: a');
 
 		(new Pages($app->site()->children()))->groupBy('num');
+	}
+
+	public function testLayoutsToArray(): void
+	{
+		$field   = new Field(null, 'layout', json_encode([
+			['columns' => [['width' => '1/2', 'blocks' => []]]]
+		]));
+		$layouts = new Layouts($field->toLayouts());
+		$result  = $layouts->toArray();
+
+		$this->assertCount(1, $result);
+		$this->assertSame('1/2', $result[0]['columns'][0]['width']);
+	}
+
+	public function testPluckReadsArrayItems(): void
+	{
+		$collection = new Collection(new CollectionObject([
+			['name' => 'a'],
+			['name' => 'b']
+		]));
+
+		$this->assertSame(['a', 'b'], $collection->pluck('name'));
 	}
 
 	public function testPluckReadsContentFieldInsteadOfCustomMethod(): void
@@ -216,5 +311,16 @@ class CollectionTest extends TestCase
 		$pages = new Pages($this->app->site()->children());
 
 		$this->assertSame(['projects', 'contact', 'about'], $pages->sortBy('slug', 'Desc', SORT_NATURAL)->keys());
+	}
+
+	public function testStructureToArray(): void
+	{
+		$field     = new Field(null, 'items', "- name: One\n- name: Two");
+		$structure = new Structure($field->toStructure());
+
+		$this->assertSame([
+			['name' => 'One', 'id' => '0'],
+			['name' => 'Two', 'id' => '1'],
+		], $structure->toArray());
 	}
 }
