@@ -2,6 +2,7 @@
 
 namespace Kirby\Kql\Interceptors\Cms;
 
+use Kirby\Cms\Collection as CollectionObject;
 use Kirby\Cms\Page as PageObject;
 use Kirby\Cms\Pages as PagesObject;
 use Kirby\Content\Field;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(Blocks::class)]
 #[CoversClass(Collection::class)]
+#[CoversClass(Files::class)]
 #[CoversClass(Layouts::class)]
 #[CoversClass(Pages::class)]
 #[CoversClass(Structure::class)]
@@ -60,6 +62,37 @@ class CollectionTest extends TestCase
 		$this->assertCount(1, $result);
 		$this->assertSame('text', $result[0]['type']);
 		$this->assertSame(['text' => 'Hello'], $result[0]['content']);
+	}
+
+	public function testBlocksToHtml(): void
+	{
+		$field  = new Field(null, 'blocks', json_encode([
+			['type' => 'text', 'content' => ['text' => 'Hello']]
+		]));
+		$blocks = new Blocks($field->toBlocks());
+
+		$this->assertSame('Hello', $blocks->toHtml());
+	}
+
+	public function testFilesTemplate(): void
+	{
+		$app = $this->app->clone([
+			'site' => [
+				'children' => [
+					[
+						'slug'  => 'a',
+						'files' => [
+							['filename' => 'a.jpg', 'content' => ['template' => 'cover']],
+							['filename' => 'b.jpg']
+						]
+					]
+				]
+			]
+		]);
+
+		$files = new Files($app->page('a')->files());
+
+		$this->assertSame(['a/a.jpg'], $files->template('cover')->keys());
 	}
 
 	public function testFilterByAppliesArrayOfFilters(): void
@@ -140,6 +173,13 @@ class CollectionTest extends TestCase
 		$this->assertSame('a', $pages->findBy('secret', 'field')->id());
 	}
 
+	public function testFindByReturnsNullWithoutMatch(): void
+	{
+		$pages = new Pages($this->app->site()->children());
+
+		$this->assertNull($pages->findBy('slug', 'missing'));
+	}
+
 	public function testForbiddenMethod(): void
 	{
 		$pages = new Pages($this->app->site()->children());
@@ -197,6 +237,16 @@ class CollectionTest extends TestCase
 
 		$this->assertCount(1, $result);
 		$this->assertSame('1/2', $result[0]['columns'][0]['width']);
+	}
+
+	public function testPluckReadsArrayItems(): void
+	{
+		$collection = new Collection(new CollectionObject([
+			['name' => 'a'],
+			['name' => 'b']
+		]));
+
+		$this->assertSame(['a', 'b'], $collection->pluck('name'));
 	}
 
 	public function testPluckReadsContentFieldInsteadOfCustomMethod(): void

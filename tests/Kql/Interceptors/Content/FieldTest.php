@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionProperty;
 
 #[CoversClass(Field::class)]
 class FieldTest extends TestCase
@@ -220,6 +221,17 @@ class FieldTest extends TestCase
 		Kql::run('site.foo.or("(link: contact)").kirbytext');
 	}
 
+	public function testContentMethodOnValueFromQueryWithoutParent(): void
+	{
+		// a value from the query, on a field without a parent
+		$field = $this->call(new FieldObject(null, 'text', 'Hello'), 'short', [3, '(link: contact)']);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::kirbytext()" is not allowed on values from the query in the API context');
+
+		$this->call($field, 'kirbytext');
+	}
+
 	public function testCoreMethods(): void
 	{
 		$field = new Field(new FieldObject(null, 'test', 'Hello World'));
@@ -269,15 +281,24 @@ class FieldTest extends TestCase
 
 	public function testFieldMethods(): void
 	{
+		// start without the list that an earlier test cached
+		(new ReflectionProperty(Field::class, 'fieldMethods'))->setValue(null, null);
+
 		$methods = (new ReflectionMethod(Field::class, 'fieldMethods'))->invoke(null);
 
 		$this->assertContains('kirbytext', $methods);
+		$this->assertContains('kt', $methods);
 		$this->assertContains('toblocks', $methods);
 		$this->assertContains('upper', $methods);
 		$this->assertNotContains('__call', $methods);
 		$this->assertNotContains('getmethod', $methods);
 		$this->assertNotContains('hasmethod', $methods);
+		$this->assertNotContains('isvalid', $methods);
 		$this->assertNotContains('toenum', $methods);
+		$this->assertNotContains('v', $methods);
+
+		// the list is cached
+		$this->assertSame($methods, (new ReflectionMethod(Field::class, 'fieldMethods'))->invoke(null));
 	}
 
 	public static function helperMethodProvider(): array
@@ -433,12 +454,13 @@ class FieldTest extends TestCase
 	public static function valueFromContentProvider(): array
 	{
 		return [
-			'field'                  => ['site.title'],
-			'or() with a value'      => ['site.title.or("(link: contact)")'],
-			'or() with a field'      => ['site.foo.or(site.title)'],
-			'field method'           => ['site.title.upper'],
-			'query() with a field'   => ['site.foo.or("site.title").query'],
-			'callback() with a field' => ['site.foo.or("x").callback((field) => site.title)'],
+			'field'                     => ['site.title'],
+			'or() with a value'         => ['site.title.or("(link: contact)")'],
+			'or() with a field'         => ['site.foo.or(site.title)'],
+			'field method'              => ['site.title.upper'],
+			'field method with a field' => ['site.title.short(4, site.title)'],
+			'query() with a field'      => ['site.foo.or("site.title").query'],
+			'callback() with a field'   => ['site.foo.or("x").callback((field) => site.title)'],
 		];
 	}
 
@@ -454,13 +476,14 @@ class FieldTest extends TestCase
 	public static function valueFromQueryProvider(): array
 	{
 		return [
-			'or()'                   => ['site.foo.or("(link: contact)")'],
-			'value()'                => ['site.title.value("(link: contact)")'],
-			'field method'           => ['site.foo.or("(link: contact)").upper'],
-			'field method argument'  => ['site.title.short(4, "(link: contact)")'],
-			'replace() argument'     => ['page("about").greeting.replace([], "(link: contact)")'],
-			'callback()'             => ['site.foo.or("(link: contact)").callback((field) => field)'],
-			'or() with such a field' => ['site.foo.or(site.foo.or("(link: contact)"))'],
+			'or()'                           => ['site.foo.or("(link: contact)")'],
+			'value()'                        => ['site.title.value("(link: contact)")'],
+			'field method'                   => ['site.foo.or("(link: contact)").upper'],
+			'field method argument'          => ['site.title.short(4, "(link: contact)")'],
+			'field method with such a field' => ['site.title.short(4, site.foo.or("(link: contact)"))'],
+			'replace() argument'             => ['page("about").greeting.replace([], "(link: contact)")'],
+			'callback()'                     => ['site.foo.or("(link: contact)").callback((field) => field)'],
+			'or() with such a field'         => ['site.foo.or(site.foo.or("(link: contact)"))'],
 		];
 	}
 

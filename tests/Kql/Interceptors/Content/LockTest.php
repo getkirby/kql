@@ -26,4 +26,13 @@ class LockTest extends TestCase
 
 		$lock->modified('Y', 'strtoupper');
 	}
+
+	public function testToArray(): void
+	{
+		$object = new LockObject(modified: 86400);
+		$result = (new Lock($object))->toArray();
+
+		$this->assertSame($object->toArray(), $result);
+		$this->assertSame(['isLegacy', 'isLocked', 'modified', 'user'], array_keys($result));
+	}
 }
