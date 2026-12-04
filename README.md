@@ -793,6 +793,8 @@ KQL is very strict with allowed methods by default. Custom page methods, file me
 
 Field methods work differently: queries can call all core and custom field methods, including those from plugins. KQL refuses the core field methods that would run code or render values from the query, but it cannot know what a field method from a plugin does. If one renders content, creates thumbs or fetches URLs, block it with `kql.methods.blocked`, e.g. with `Kirby\Content\Field::myMethod` (see [Blocking Methods](#blocking-methods)).
 
+The same goes for global functions such as `page("about")`, `users` or `t("save")`: queries can call all of them, including those that plugins add to `Kirby\Query\Query::$entries`. KQL cannot know what a function from a plugin does. If one returns data that your API should not expose, block it with `kql.methods.blocked`, e.g. with `Kirby\Query\Query::myFunction` (see [Blocking Methods](#blocking-methods)).
+
 #### Allow List
 
 The most straight forward way is to define allowed methods in your config.
@@ -860,6 +862,8 @@ return [
 ```
 
 The entry also covers subclasses, so `Kirby\Cms\Page::url` is blocked for your page models as well. Core and custom field methods can be blocked the same way, e.g. with `Kirby\Content\Field::toPages`. Blocking a core field method also blocks its aliases, such as `kt` for `kirbytext`.
+
+Global functions are blocked with `Kirby\Query\Query` and their name, e.g. `Kirby\Query\Query::t` for `t("save")`. The functions that stand for a method of the app, such as `page("about")` or `users`, also follow the entries for `Kirby\Cms\App`, e.g. `Kirby\Cms\App::users`.
 
 ### Blocking Classes
 
