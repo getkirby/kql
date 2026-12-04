@@ -9,8 +9,19 @@ use Kirby\Query\Runners\DefaultRunner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+/**
+ * A runner that neither intercepts the query
+ * nor keeps a cache separate from core queries
+ */
 class TestRunner extends DefaultRunner
 {
+	public static function for(BaseQuery $query): static
+	{
+		return new static(
+			global: $query::$entries,
+			cache:  BaseQuery::$cache
+		);
+	}
 }
 
 #[CoversClass(\Kirby\Kql\Query::class)]
@@ -76,7 +87,10 @@ class QueryTest extends TestCase
 			]
 		]);
 
-		$this->assertInstanceOf(TestRunner::class, (new Query('site'))->runner);
+		// the core query keeps the custom runner
+		$this->assertInstanceOf(TestRunner::class, (new BaseQuery('site'))->runner);
+		$this->assertNotInstanceOf(TestRunner::class, (new Query('site'))->runner);
+		$this->assertInstanceOf(DefaultRunner::class, (new Query('site'))->runner);
 	}
 
 	public function testConstructWithLegacyRunner(): void
@@ -86,6 +100,25 @@ class QueryTest extends TestCase
 		// the core query keeps the legacy runner
 		$this->assertSame('legacy', (new BaseQuery('site'))->runner);
 		$this->assertInstanceOf(DefaultRunner::class, (new Query('site'))->runner);
+	}
+
+	public function testCustomRunnerIsIntercepted(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'query'  => ['runner' => TestRunner::class],
+				'secret' => 'secret'
+			]
+		]);
+
+		// a core query with the custom runner caches its resolver first
+		$query = 'kirby.option("secret")';
+		$this->assertSame('secret', (new BaseQuery($query))->resolve());
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\App::option()" is not allowed in the API context');
+
+		Kql::run($query);
 	}
 
 	public function testFunctions(): void

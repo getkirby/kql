@@ -41,19 +41,19 @@ class Query extends BaseQuery
 	public static array $cache = [];
 
 	/**
-	 * The legacy runner resolves the arguments of a
-	 * method and the parts of an expression with a
-	 * core query, which has no interceptor; KQL uses
-	 * the AST runner instead, which intercepts every
-	 * part of the query
+	 * KQL always uses the AST runner, which intercepts
+	 * every part of the query, whatever runner the
+	 * `query.runner` option sets: the legacy runner
+	 * resolves the arguments of a method and the parts
+	 * of an expression with a core query, which has no
+	 * interceptor, and a custom runner might skip the
+	 * interceptor or share its cache with core queries
 	 */
 	public function __construct(string|null $query = null)
 	{
 		parent::__construct($query);
 
-		if ($this->runner === 'legacy') {
-			$this->runner = DefaultRunner::for($this);
-		}
+		$this->runner = DefaultRunner::for($this);
 
 		$this->runner->global = static::functions();
 	}
