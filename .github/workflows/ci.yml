@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   php:
-    uses: getkirby/actions/.github/workflows/php.yml@e27f4dff8102d3f51e08f0608f27decf59a90ce8 # 0.3.1
+    uses: getkirby/actions/.github/workflows/php.yml@277c7a811c85b1dabba7a8e0463e2604c6de65b6 # 0.3.2
     with:
       composer-normalize: true
       extensions: gd, mbstring
