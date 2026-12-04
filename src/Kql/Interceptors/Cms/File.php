@@ -92,7 +92,7 @@ class File extends Model
 	 * of the `thumbs.presets` and `thumbs.srcsets` options,
 	 * unless the `kql.thumbs` option allows custom thumbs
 	 */
-	private function ensureCustomThumbs(string $method): void
+	protected function ensureCustomThumbs(string $method): void
 	{
 		if (App::instance()->option('kql.thumbs', false) === true) {
 			return;
@@ -138,7 +138,7 @@ class File extends Model
 	 * hands every other option on to the thumb driver,
 	 * e.g. the path to the binary of ImageMagick
 	 */
-	private function thumbOptions($options)
+	protected function thumbOptions($options)
 	{
 		if (is_array($options) === false) {
 			return $options;
