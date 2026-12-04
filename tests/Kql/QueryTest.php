@@ -104,6 +104,37 @@ class QueryTest extends TestCase
 		Kql::run($query);
 	}
 
+	public function testFunctionFromPlugin(): void
+	{
+		BaseQuery::$entries['secret'] = fn (string $key) => 'secret:' . $key;
+
+		try {
+			$this->assertSame('secret:key', Kql::run('secret("key")'));
+		} finally {
+			unset(BaseQuery::$entries['secret']);
+		}
+	}
+
+	public function testFunctionFromPluginWithBlockedQueryMethod(): void
+	{
+		$this->app->clone([
+			'options' => [
+				'kql' => ['methods' => ['blocked' => ['Kirby\Query\Query::secret']]]
+			]
+		]);
+
+		BaseQuery::$entries['secret'] = fn (string $key) => 'secret:' . $key;
+
+		try {
+			$this->expectException(PermissionException::class);
+			$this->expectExceptionMessage('The method "Kirby\Query\Query::secret()" is not allowed in the API context');
+
+			Kql::run('secret("key")');
+		} finally {
+			unset(BaseQuery::$entries['secret']);
+		}
+	}
+
 	public function testFunctions(): void
 	{
 		$this->assertSame('about', Kql::run('page("about").slug'));
@@ -145,6 +176,37 @@ class QueryTest extends TestCase
 
 		$this->expectException(PermissionException::class);
 		$this->expectExceptionMessage('The method "Kirby\Cms\App::' . $method . '()" is not allowed in the API context');
+
+		Kql::run($query);
+	}
+
+	public static function functionWithBlockedQueryMethodProvider(): array
+	{
+		return [
+			['kirby.site', 'kirby'],
+			['page("about")', 'page'],
+			['t("save")', 't'],
+			['users', 'users'],
+		];
+	}
+
+	/**
+	 * Every global function can be blocked with its own
+	 * entry, also those that stand for a method of the app
+	 */
+	#[DataProvider('functionWithBlockedQueryMethodProvider')]
+	public function testFunctionWithBlockedQueryMethod(
+		string $query,
+		string $function
+	): void {
+		$this->app->clone([
+			'options' => [
+				'kql' => ['methods' => ['blocked' => ['Kirby\Query\Query::' . $function]]]
+			]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Query\Query::' . $function . '()" is not allowed in the API context');
 
 		Kql::run($query);
 	}
