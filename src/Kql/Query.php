@@ -3,6 +3,7 @@
 namespace Kirby\Kql;
 
 use Kirby\Cms\App;
+use Kirby\Exception\PermissionException;
 use Kirby\Query\Query as BaseQuery;
 use Kirby\Query\Runners\DefaultRunner;
 
@@ -59,22 +60,49 @@ class Query extends BaseQuery
 	}
 
 	/**
+	 * Calls a global function of the query, unless the
+	 * block list from the config lists it, e.g. with
+	 * `Kirby\Query\Query::t` for `t()`; this covers the
+	 * functions that plugins add, as KQL cannot know
+	 * what they do
+	 */
+	protected static function callFunction(
+		string $name,
+		callable $entry,
+		array $args
+	): mixed {
+		$method  = BaseQuery::class . '::' . $name;
+		$blocked = array_map('strtolower', App::instance()->option('kql.methods.blocked', []));
+
+		if (in_array(strtolower($method), $blocked, true) === true) {
+			throw new PermissionException(
+				message: 'The method "' . $method . '()" is not allowed in the API context'
+			);
+		}
+
+		return $entry(...$args);
+	}
+
+	/**
 	 * Returns the global functions of the query, e.g. `users`:
-	 * those of the core call the method of the app through
-	 * its interceptor, so that the allow and block lists
-	 * apply, and like any method, each function only
-	 * returns what the current user may see
+	 * those of the core that stand for a method of the app
+	 * call it through its interceptor, so that its allow
+	 * and block lists apply, every function can be blocked
+	 * with its own entry, and like any method, each
+	 * function only returns what the current user may see
 	 */
 	protected static function functions(): array
 	{
 		$functions = [];
 
-		foreach (static::$entries as $name => $function) {
+		foreach (static::$entries as $name => $entry) {
 			if (in_array($name, static::APP_FUNCTIONS, true) === true) {
-				$function = fn (...$args) => Interceptor::replace(App::instance())->__call($name, $args);
+				$entry = fn (...$args) => Interceptor::replace(App::instance())->__call($name, $args);
 			}
 
-			$functions[$name] = fn (...$args) => Interceptor::visible($function(...$args));
+			$functions[$name] = fn (...$args) => Interceptor::visible(
+				static::callFunction(name: $name, entry: $entry, args: $args)
+			);
 		}
 
 		return $functions;
