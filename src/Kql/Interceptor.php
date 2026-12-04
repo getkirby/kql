@@ -112,6 +112,7 @@ abstract class Interceptor
 	/**
 	 * Throws exception for accessing a restricted method
 	 * @throws PermissionException
+	 * @return never
 	 */
 	protected function forbiddenMethod(string $method)
 	{
