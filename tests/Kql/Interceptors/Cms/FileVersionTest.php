@@ -41,6 +41,15 @@ class FileVersionTest extends TestCase
 		$this->assertSame('test.jpg', $this->thumb()->original()->filename());
 	}
 
+	public function testRefusesAltForContentListedInKqlMethodsBlocked(): void
+	{
+		$this->app->clone(['options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\File::content']]]]]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\FileVersion::alt()" is not allowed in the API context');
+		$this->thumb()->alt();
+	}
+
 	public function testRefusesAltWithAssetOriginal(): void
 	{
 		$this->expectException(PermissionException::class);

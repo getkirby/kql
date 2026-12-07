@@ -31,6 +31,15 @@ class VersionTest extends TestCase
 		);
 	}
 
+	public function testVersionIdAllowedMethods(): void
+	{
+		$id = new VersionId(VersionIdObject::changes());
+
+		$this->assertSame('changes', $id->value());
+		$this->assertTrue($id->is('changes'));
+		$this->assertFalse($id->is('latest'));
+	}
+
 	public function testVersionIdToResponse(): void
 	{
 		$this->assertSame('latest', (new VersionId(VersionIdObject::latest()))->toResponse());

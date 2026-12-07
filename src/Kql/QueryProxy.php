@@ -26,6 +26,9 @@ final class QueryProxy
 
 	public function __call(string $method, array $args = []): mixed
 	{
-		return $this->interceptor->__call($method, $args);
+		// the result only holds what the current user may see,
+		// also when the query uses it as a value, e.g. in a
+		// condition, and not only when it calls a method on it
+		return Interceptor::visible($this->interceptor->__call($method, $args));
 	}
 }

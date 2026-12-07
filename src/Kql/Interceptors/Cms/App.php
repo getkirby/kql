@@ -35,4 +35,18 @@ class App extends Interceptor
 			'version'
 		];
 	}
+
+	/**
+	 * Mirrors the system model of the REST API
+	 */
+	protected function version()
+	{
+		$permissions = $this->object->user()?->role()->permissions();
+
+		if ($permissions?->for('access', 'system') !== true) {
+			return null;
+		}
+
+		return $this->object->version();
+	}
 }

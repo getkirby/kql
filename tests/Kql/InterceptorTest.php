@@ -9,6 +9,7 @@ use Kirby\Blueprint\PageBlueprint;
 use Kirby\Blueprint\SiteBlueprint;
 use Kirby\Blueprint\UserBlueprint;
 use Kirby\Cms\App;
+use Kirby\Cms\Collection as CmsCollection;
 use Kirby\Cms\File;
 use Kirby\Cms\FileVersion;
 use Kirby\Cms\Language;
@@ -78,6 +79,29 @@ class TestInterceptorWithMethods extends TestInterceptor
 	}
 }
 
+/**
+ * A searchable object without an interceptor,
+ * for a class in `kql.classes.allowed`
+ */
+class TestSearchable
+{
+	public function __construct(
+		protected string $id,
+		protected array $content
+	) {
+	}
+
+	public function content(): Content
+	{
+		return new Content($this->content);
+	}
+
+	public function id(): string
+	{
+		return $this->id;
+	}
+}
+
 #[CoversClass(Interceptor::class)]
 class InterceptorTest extends TestCase
 {
@@ -129,6 +153,48 @@ class InterceptorTest extends TestCase
 		$this->assertSame('test', $result['type']);
 		$this->assertArrayHasKey('methods', $result);
 		$this->assertArrayHasKey('value', $result);
+	}
+
+	public function testEnsureSearchableChecksEachClassOfItems(): void
+	{
+		new App([
+			'roots'      => ['index' => '/dev/null'],
+			'options'    => ['kql' => ['methods' => ['blocked' => ['NewsPage::content']]]],
+			'pageModels' => ['news' => NewsPage::class],
+			'site'       => [
+				'children' => [
+					['slug' => 'a', 'content' => ['secret' => 'hunter2']],
+					['slug' => 'b', 'template' => 'news', 'content' => ['secret' => 'hunter2']]
+				]
+			]
+		]);
+
+		// the first page may be searched, the news page may not
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "NewsPage::content()" is not allowed in the API context');
+
+		Kql::run('site.children.search("hunter2", "secret").count');
+	}
+
+	public function testEnsureSearchableSkipsItemsOfAllowedClasses(): void
+	{
+		new App([
+			'roots'   => ['index' => '/dev/null'],
+			'options' => [
+				'kql' => [
+					'classes' => ['allowed' => ['Kirby\Kql\TestSearchable']],
+					'methods' => ['allowed' => ['Kirby\Cms\Collection::search']]
+				]
+			]
+		]);
+
+		$collection = new Interceptors\Cms\Collection(new CmsCollection([
+			'a' => new TestSearchable(id: 'a', content: ['secret' => 'hunter2']),
+			'b' => new TestSearchable(id: 'b', content: ['secret' => 'other'])
+		]));
+
+		// objects of allowed classes have no interceptor
+		$this->assertSame(['a'], $collection->search('hunter2', 'secret')->keys());
 	}
 
 	public function testIsAllowedCallable(): void
