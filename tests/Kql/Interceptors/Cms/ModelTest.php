@@ -87,6 +87,25 @@ class ModelTest extends TestCase
 		$this->assertSame(['a/c'], (new Site($app->site()))->search('hunter2', 'secret')->keys());
 	}
 
+	public function testSearchFindsPagesInIndexOfPage(): void
+	{
+		$app = $this->app->clone([
+			'site' => [
+				'children' => [
+					[
+						'slug'     => 'a',
+						'children' => [
+							['slug' => 'c', 'content' => ['secret' => 'hunter2']]
+						]
+					],
+					['slug' => 'b', 'content' => ['secret' => 'hunter2']]
+				]
+			]
+		]);
+
+		$this->assertSame(['a/c'], (new Page($app->page('a')))->search('hunter2', 'secret')->keys());
+	}
+
 	public function testSearchRefusesIndexWithContentListedInKqlMethodsBlocked(): void
 	{
 		$app = $this->app->clone([
