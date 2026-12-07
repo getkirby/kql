@@ -297,7 +297,7 @@ class InterceptorTest extends TestCase
 		$this->assertFalse($interceptor->isAllowedMethod('invalid'));
 	}
 
-	public function objectProvider()
+	public static function objectProvider()
 	{
 		return [
 			[
