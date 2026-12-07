@@ -9,13 +9,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(Translation::class)]
 class TranslationTest extends TestCase
 {
-	public function testToArray(): void
+	public function testToArrayLeavesOutData(): void
 	{
 		$translation = new Translation(new TranslationObject('en', ['translation.name' => 'English']));
 
 		$this->assertSame([
 			'code'      => 'en',
-			'data'      => ['translation.name' => 'English'],
 			'direction' => 'ltr',
 			'id'        => 'en',
 			'name'      => 'English',

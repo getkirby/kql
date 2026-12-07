@@ -8,13 +8,8 @@ use Kirby\Cms\Collection;
 use Kirby\Toolkit\Str;
 
 /**
- * ...
- *
- * @package   Kirby KQL
- * @author    Bastian Allgeier <bastian@getkirby.com>
- * @link      https://getkirby.com
  * @copyright Bastian Allgeier
- * @license   https://getkirby.com/license
+ * @license   https://opensource.org/licenses/MIT
  */
 class Kql
 {
@@ -95,7 +90,7 @@ class Kql
 				return $object->toArray();
 			}
 
-			throw new Exception('The object "' . get_class($object) . '" cannot be rendered. Try querying one of its methods instead.');
+			throw new Exception('The object "' . $object::class . '" cannot be rendered. Try querying one of its methods instead.');
 		}
 
 		return $value;
@@ -160,16 +155,18 @@ class Kql
 	) {
 		$data = Interceptor::visible($data);
 
-		if ($select === null) {
-			return static::render($data);
-		}
-
 		if ($select === '?') {
 			return static::help($data);
 		}
 
+		// collections also without a select,
+		// so that the pagination applies to them
 		if ($data instanceof Collection) {
 			return static::selectFromCollection($data, $select, $options);
+		}
+
+		if ($select === null) {
+			return static::render($data);
 		}
 
 		if (is_object($data) === true) {
@@ -194,8 +191,7 @@ class Kql
 			}
 
 			if (is_int($key) === true) {
-				$key       = $selection;
-				$selection = true;
+				$key = $selection;
 			}
 
 			$result[$key] = static::render($array[$key] ?? null);
@@ -209,7 +205,7 @@ class Kql
 	 */
 	public static function selectFromCollection(
 		Collection $collection,
-		array|string $select,
+		array|string|null $select,
 		array $options = []
 	): array {
 		if ($options['pagination'] ?? false) {
@@ -218,10 +214,16 @@ class Kql
 			$collection = $collection->clone()->paginate($options['pagination']);
 		}
 
-		$data = [];
+		// without a select, the entries are rendered
+		// like the collection itself, e.g. as ids
+		if ($select === null) {
+			$data = static::render($collection);
+		} else {
+			$data = [];
 
-		foreach ($collection as $model) {
-			$data[] = static::selectFromObject($model, $select);
+			foreach ($collection as $model) {
+				$data[] = static::selectFromObject($model, $select);
+			}
 		}
 
 		if ($pagination = $collection->pagination()) {

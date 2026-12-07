@@ -2,27 +2,23 @@
 
 namespace Kirby\Kql\Interceptors\Content;
 
-use Kirby\Cms\Field as FieldObject;
+use Kirby\Cms\Blocks;
+use Kirby\Content\Field as FieldObject;
 use Kirby\Exception\PermissionException;
 use Kirby\Kql\Kql;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionProperty;
 
 #[CoversClass(Field::class)]
 class FieldTest extends TestCase
 {
-	protected array $methods;
-
-	public function setUp(): void
-	{
-		parent::setUp();
-		$this->methods = FieldObject::$methods;
-	}
-
 	public function tearDown(): void
 	{
-		FieldObject::$methods = $this->methods;
+		FieldObject::$methods = [];
 	}
 
 	/**
@@ -78,6 +74,31 @@ class FieldTest extends TestCase
 		]);
 	}
 
+	public static function blockedMethodProvider(): array
+	{
+		return [
+			['getMethod'],
+			['hasMethod'],
+			['isValid'],
+			['kirby'],
+			['model'],
+			['parent'],
+			['toEnum'],
+			['v'],
+		];
+	}
+
+	#[DataProvider('blockedMethodProvider')]
+	public function testBlockedMethod(string $method): void
+	{
+		$field = new Field(new FieldObject(null, 'test', 'a'));
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::' . $method . '()" is not allowed in the API context');
+
+		$field->$method('test');
+	}
+
 	public static function blockedConfigMethodProvider(): array
 	{
 		return [
@@ -90,40 +111,62 @@ class FieldTest extends TestCase
 	#[DataProvider('blockedConfigMethodProvider')]
 	public function testBlockedMethodWithBlockedConfig(string $method): void
 	{
-		$object = new FieldObject(null, 'test', 'a');
-
 		$this->app->clone([
 			'fieldMethods' => [
 				'shout' => fn (FieldObject $field) => $field
 			],
 			'options' => [
 				'kql' => ['methods' => ['blocked' => [
-					$object::class . '::toPages',
-					$object::class . '::shout'
+					'Kirby\Content\Field::toPages',
+					'Kirby\Content\Field::shout'
 				]]]
 			]
 		]);
 
-		$this->expectException(PermissionException::class);
-		$this->expectExceptionMessage('The method "' . $object::class . '::' . $method . '()" is not allowed in the API context');
+		$field = new Field(new FieldObject(null, 'test', 'a'));
 
-		(new Field($object))->$method();
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::' . $method . '()" is not allowed in the API context');
+
+		$field->$method();
 	}
 
 	public function testBlockedMethodWithBlockedConfigForAlias(): void
 	{
-		$object = new FieldObject(null, 'test', 'a');
-
 		$this->app->clone([
 			'options' => [
-				'kql' => ['methods' => ['blocked' => [$object::class . '::kirbytext']]]
+				'kql' => ['methods' => ['blocked' => ['Kirby\Content\Field::kirbytext']]]
 			]
 		]);
 
-		$this->expectException(PermissionException::class);
-		$this->expectExceptionMessage('The method "' . $object::class . '::kt()" is not allowed in the API context');
+		$field = new Field(new FieldObject(null, 'test', 'a'));
 
-		(new Field($object))->kt();
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::kt()" is not allowed in the API context');
+
+		$field->kt();
+	}
+
+	public static function contentMethodProvider(): array
+	{
+		return [
+			['excerpt'],
+			['kirbytags'],
+			['kirbytext'],
+			['KIRBYTEXT'],
+			['kirbytextinline'],
+			['kt'],
+			['kti'],
+			['markdown'],
+			['md'],
+			['permalinksToUrls'],
+			['toBlocks'],
+			['toEntries'],
+			['toLayouts'],
+			['toLink'],
+			['toObject'],
+			['toStructure'],
+		];
 	}
 
 	#[DataProvider('contentMethodProvider')]
@@ -155,28 +198,6 @@ class FieldTest extends TestCase
 		$this->assertSame('Item', Kql::run('page("about").items.toStructure.first.title.kirbytextinline'));
 	}
 
-	public static function contentMethodProvider(): array
-	{
-		return [
-			['excerpt'],
-			['kirbytags'],
-			['kirbytext'],
-			['KIRBYTEXT'],
-			['kirbytextinline'],
-			['kt'],
-			['kti'],
-			['markdown'],
-			['md'],
-			['permalinksToUrls'],
-			['toBlocks'],
-			['toEntries'],
-			['toLayouts'],
-			['toLink'],
-			['toObject'],
-			['toStructure'],
-		];
-	}
-
 	#[DataProvider('contentMethodProvider')]
 	public function testContentMethodOnValueFromQuery(string $method): void
 	{
@@ -203,32 +224,106 @@ class FieldTest extends TestCase
 	public function testContentMethodOnValueFromQueryWithoutParent(): void
 	{
 		// a value from the query, on a field without a parent
-		$field = $this->call(
-			object: new FieldObject(null, 'text', 'Hello'),
-			method: 'short',
-			args: [3, '(link: contact)']
-		);
+		$field = $this->call(new FieldObject(null, 'text', 'Hello'), 'short', [3, '(link: contact)']);
 
 		$this->expectException(PermissionException::class);
 		$this->expectExceptionMessage('The method "Kirby\Content\Field::kirbytext()" is not allowed on values from the query in the API context');
 
-		$this->call(object: $field, method: 'kirbytext');
+		$this->call($field, 'kirbytext');
 	}
 
-	public function testCustomMethodWithAliasName(): void
+	public function testCoreMethods(): void
 	{
-		$object = new FieldObject(null, 'test', 'a');
+		$field = new Field(new FieldObject(null, 'test', 'Hello World'));
 
+		$this->assertSame('HELLO WORLD', $field->upper()->value());
+		$this->assertSame('HELLO WORLD', $field->UPPER()->value());
+		$this->assertSame('hello-world', $field->slug()->value());
+		$this->assertSame(2, $field->words());
+		$this->assertInstanceOf(Blocks::class, $field->toBlocks());
+	}
+
+	public function testCustomMethod(): void
+	{
 		$this->app->clone([
 			'fieldMethods' => [
-				'kt' => fn (FieldObject $field) => 'custom'
-			],
-			'options' => [
-				'kql' => ['methods' => ['blocked' => [$object::class . '::kirbytext']]]
+				'shout' => fn (FieldObject $field) => $field->value(strtoupper($field->value) . '!')
 			]
 		]);
 
-		$this->assertSame('custom', (new Field($object))->kt());
+		$field = new Field(new FieldObject(null, 'test', 'hello'));
+		$this->assertSame('HELLO!', $field->shout()->value());
+	}
+
+	/**
+	 * Kirby marks its field method aliases with `@see self::method()`;
+	 * a new or changed alias must be added to the constant
+	 */
+	public function testFieldMethodAliasesMatchKirby(): void
+	{
+		$aliases = [];
+
+		foreach ((new ReflectionClass(FieldObject::class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+			if (
+				str_starts_with($method->getName(), '__') === false &&
+				preg_match('/@see self::(\w+)\(\)/', $method->getDocComment() ?: '', $matches) === 1
+			) {
+				$aliases[strtolower($method->getName())] = strtolower($matches[1]);
+			}
+		}
+
+		$this->assertNotSame([], $aliases, 'Kirby\'s docblocks could not be read');
+
+		ksort($aliases);
+
+		$this->assertSame($aliases, Field::FIELD_METHOD_ALIASES);
+	}
+
+	public function testFieldMethods(): void
+	{
+		// start without the list that an earlier test cached
+		(new ReflectionProperty(Field::class, 'fieldMethods'))->setValue(null, null);
+
+		$methods = (new ReflectionMethod(Field::class, 'fieldMethods'))->invoke(null);
+
+		$this->assertContains('kirbytext', $methods);
+		$this->assertContains('kt', $methods);
+		$this->assertContains('toblocks', $methods);
+		$this->assertContains('upper', $methods);
+		$this->assertNotContains('__call', $methods);
+		$this->assertNotContains('getmethod', $methods);
+		$this->assertNotContains('hasmethod', $methods);
+		$this->assertNotContains('isvalid', $methods);
+		$this->assertNotContains('toenum', $methods);
+		$this->assertNotContains('v', $methods);
+
+		// the list is cached
+		$this->assertSame($methods, (new ReflectionMethod(Field::class, 'fieldMethods'))->invoke(null));
+	}
+
+	public static function helperMethodProvider(): array
+	{
+		return [
+			['callFieldMethod'],
+			['fieldMethodAliases'],
+			['fieldMethodName'],
+			['fieldMethods'],
+			['hasQueryValues'],
+			['isBlockedMethod'],
+			['isContentValue'],
+			['isFromQuery'],
+		];
+	}
+
+	#[DataProvider('helperMethodProvider')]
+	public function testHelperMethodIsNotReachable(string $method): void
+	{
+		$field = new Field(new FieldObject(null, 'test', 'a'));
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Content\Field::' . $method . '()" is not allowed in the API context');
+
+		$field->$method('test');
 	}
 
 	public function testQuery(): void
@@ -238,6 +333,14 @@ class FieldTest extends TestCase
 
 		$object = new FieldObject($this->app->site(), 'test', 'model.children.first.slug');
 		$this->assertSame('projects', (string)$this->call(object: $object, method: 'query'));
+	}
+
+	public function testQueryInCallbackRefusesBlockedMethod(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\App::option()" is not allowed in the API context');
+
+		Kql::run('site.foo.callback((field) => field.or("kirby.option(\'secret\')").query)');
 	}
 
 	public static function queryMethodProvider(): array
@@ -310,55 +413,15 @@ class FieldTest extends TestCase
 		$this->assertNull($this->call(object: $object, method: 'query'));
 	}
 
-	public static function blockedMethodProvider(): array
-	{
-		return [
-			['isValid'],
-			['ISVALID'],
-			['v'],
-		];
-	}
-
-	#[DataProvider('blockedMethodProvider')]
-	public function testRefusesBlockedFieldMethod(string $method): void
-	{
-		$object = new FieldObject(null, 'test', 'a');
-
-		$this->expectException(PermissionException::class);
-		$this->expectExceptionMessage('The method "' . $object::class . '::' . $method . '()" is not allowed in the API context');
-
-		(new Field($object))->$method();
-	}
-
-	public static function objectMethodProvider(): array
-	{
-		return [
-			['kirby'],
-			['model'],
-			['parent'],
-		];
-	}
-
-	#[DataProvider('objectMethodProvider')]
-	public function testRefusesObjectMethod(string $method): void
-	{
-		$object = new FieldObject(null, 'test', 'a');
-
-		$this->expectException(PermissionException::class);
-		$this->expectExceptionMessage('The method "' . $object::class . '::' . $method . '()" is not allowed in the API context');
-
-		(new Field($object))->$method();
-	}
-
 	public function testReplace(): void
 	{
-		$object = new FieldObject($this->app->site(), 'test', 'Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages');
+		$object = new FieldObject($this->app->site(), 'test', 'Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages {}');
 		$result = $this->call(object: $object, method: 'replace', args: [['name' => 'Homer']]);
 
-		// like the core field method, on a copy of the field
+		// like the core method, it returns a new field
 		$this->assertNotSame($object, $result);
-		$this->assertSame('Hi Homer on Test Site with 3 pages', $result->value());
-		$this->assertSame('Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages', $object->value());
+		$this->assertSame('Hi Homer on Test Site with 3 pages {}', $result->value());
+		$this->assertSame('Hi {{ name }} on {{ site.title }} with {{ model.children.count }} pages {}', $object->value());
 	}
 
 	public function testReplaceWithFallback(): void
@@ -382,17 +445,10 @@ class FieldTest extends TestCase
 		$this->assertSame('Hi Test Site', $this->call(object: $object, method: 'replace')->value());
 	}
 
-	public function testRunsCustomMethodNamedAfterBlockedAliasV(): void
+	public function testToResponse(): void
 	{
-		$object = new FieldObject(null, 'test', 'a');
-
-		$this->app->clone([
-			'fieldMethods' => [
-				'v' => fn (FieldObject $field) => 'custom'
-			]
-		]);
-
-		$this->assertSame('custom', (new Field($object))->v());
+		$field = new Field(new FieldObject(null, 'test', 'hello'));
+		$this->assertSame('hello', $field->toResponse());
 	}
 
 	public static function valueFromContentProvider(): array

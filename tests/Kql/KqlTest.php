@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 
-#[CoversClass(\Kirby\Kql\Kql::class)]
+#[CoversClass(Kql::class)]
 class KqlTest extends TestCase
 {
 	public function testFetch(): void
@@ -116,6 +116,13 @@ class KqlTest extends TestCase
 		$this->assertSame(['title' => $expected], $result);
 	}
 
+	public function testRunArrayOfFields(): void
+	{
+		// field objects from `pluck()`
+		$result = Kql::run('site.children.pluck("title")');
+		$this->assertSame(['projects', 'about', 'contact'], $result);
+	}
+
 	public function testRunCoreFieldMethodNamedLikeInterceptorMethod(): void
 	{
 		// `replace` is a core field method and
@@ -123,18 +130,22 @@ class KqlTest extends TestCase
 		$this->assertSame('Test Site', Kql::run('site.title.replace'));
 	}
 
-	/**
-	 * The field interceptor names the method in lowercase
-	 */
+	public function testRunForbiddenMethod(): void
+	{
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Page::delete()" is not allowed in the API context');
+		Kql::run('site.children.first.delete');
+	}
+
 	public static function interceptorHelperProvider(): array
 	{
 		return [
 			['site.toArray', 'Kirby\Cms\Site::toArray()'],
-			['site.title.__debugInfo', 'Kirby\Content\Field::__debuginfo()'],
-			['site.title.allowedMethods', 'Kirby\Content\Field::allowedmethods()'],
+			['site.title.__debugInfo', 'Kirby\Content\Field::__debugInfo()'],
+			['site.title.allowedMethods', 'Kirby\Content\Field::allowedMethods()'],
 			['site.title.class("Kirby\\Cms\\Page")', 'Kirby\Content\Field::class()'],
-			['site.title.isAllowedMethod("value")', 'Kirby\Content\Field::isallowedmethod()'],
-			['site.title.toResponse', 'Kirby\Content\Field::toresponse()'],
+			['site.title.isAllowedMethod("value")', 'Kirby\Content\Field::isAllowedMethod()'],
+			['site.title.toResponse', 'Kirby\Content\Field::toResponse()'],
 		];
 	}
 
@@ -161,6 +172,13 @@ class KqlTest extends TestCase
 		Kql::run('site.children.first.template');
 	}
 
+	public function testRunInvalidQuery(): void
+	{
+		$this->expectException(Exception::class);
+		$this->expectExceptionMessage('The query must be a string');
+		Kql::run(['query' => false]);
+	}
+
 	public function testRunUuid(): void
 	{
 		$this->app->clone([
@@ -169,26 +187,6 @@ class KqlTest extends TestCase
 
 		$page = new Page(['slug' => 'test', 'content' => ['uuid' => 'abc']]);
 		$this->assertSame('page://abc', Kql::run('page.uuid', $page));
-	}
-
-	public function testRunArrayOfFields(): void
-	{
-		$result = Kql::run('site.children.pluck("title")');
-		$this->assertSame(['projects', 'about', 'contact'], $result);
-	}
-
-	public function testRunInvalidQuery(): void
-	{
-		$this->expectException(Exception::class);
-		$this->expectExceptionMessage('The query must be a string');
-		Kql::run(['query' => false]);
-	}
-
-	public function testRunForbiddenMethod(): void
-	{
-		$this->expectException(PermissionException::class);
-		$this->expectExceptionMessage('The method "Kirby\Cms\Page::delete()" is not allowed in the API context');
-		Kql::run('site.children.first.delete');
 	}
 
 	public function testSelect(): void
@@ -200,17 +198,6 @@ class KqlTest extends TestCase
 		// help
 		$result = Kql::select('foo', '?');
 		$this->assertSame(['type' => 'string', 'value' => 'foo'], $result);
-	}
-
-	public function testSelectWithAlias(): void
-	{
-		$result = Kql::run([
-			'select' => [
-				'myTitle' => 'site.title'
-			]
-		]);
-
-		$this->assertSame(['myTitle' => 'Test Site'], $result);
 	}
 
 	public function testSelectFromArray(): void
@@ -293,6 +280,40 @@ class KqlTest extends TestCase
 		], $result['all']);
 	}
 
+	public function testSelectFromCollectionWithoutSelect(): void
+	{
+		$result = Kql::run([
+			'query'      => 'site.children',
+			'pagination' => ['limit' => 2, 'page' => 2]
+		]);
+
+		$this->assertSame(['contact'], $result['data']);
+		$this->assertSame(2, $result['pagination']['page']);
+		$this->assertSame(3, $result['pagination']['total']);
+
+		// without the option, the plain list
+		$this->assertSame(
+			['projects', 'about', 'contact'],
+			Kql::run(['query' => 'site.children'])
+		);
+	}
+
+	public function testSelectFromCollectionWithoutSelectInSubquery(): void
+	{
+		$result = Kql::run([
+			'query'  => 'site',
+			'select' => [
+				'children' => [
+					'query'      => 'site.children',
+					'pagination' => ['limit' => 1]
+				]
+			]
+		]);
+
+		$this->assertSame(['projects'], $result['children']['data']);
+		$this->assertSame(3, $result['children']['pagination']['pages']);
+	}
+
 	public function testSelectFromObject(): void
 	{
 		$result = Kql::run([
@@ -311,7 +332,7 @@ class KqlTest extends TestCase
 	{
 		return [
 			[['query' => 'site', 'select' => ['toArray']], 'Kirby\Cms\Site::toArray()'],
-			[['query' => 'site', 'select' => ['title' => ['select' => ['toResponse']]]], 'Kirby\Content\Field::toresponse()'],
+			[['query' => 'site', 'select' => ['title' => ['select' => ['toResponse']]]], 'Kirby\Content\Field::toResponse()'],
 		];
 	}
 
@@ -322,6 +343,17 @@ class KqlTest extends TestCase
 		$this->expectExceptionMessage('The method "' . $method . '" is not allowed in the API context');
 
 		Kql::run($input);
+	}
+
+	public function testSelectWithAlias(): void
+	{
+		$result = Kql::run([
+			'select' => [
+				'myTitle' => 'site.title'
+			]
+		]);
+
+		$this->assertSame(['myTitle' => 'Test Site'], $result);
 	}
 
 	public function testSelectWithBoolean(): void

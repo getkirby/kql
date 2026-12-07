@@ -2,8 +2,8 @@
 
 namespace Kirby\Kql\Interceptors\Cms;
 
-use Kirby\Cms\Field;
 use Kirby\Cms\User as UserObject;
+use Kirby\Content\Field;
 use Kirby\Exception\PermissionException;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;

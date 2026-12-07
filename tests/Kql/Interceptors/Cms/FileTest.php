@@ -143,4 +143,17 @@ class FileTest extends TestCase
 	{
 		$this->assertSame(['width' => 2], $this->file()->thumb('small')->modifications());
 	}
+
+	public function testToArray(): void
+	{
+		$result = $this->file()->toArray();
+
+		$this->assertSame('png', $result['extension']);
+		$this->assertSame('image.png', $result['filename']);
+		$this->assertSame(2, $result['height']);
+		$this->assertSame('test/image.png', $result['id']);
+		$this->assertSame('image/png', $result['mime']);
+		$this->assertSame('image', $result['type']);
+		$this->assertSame(4, $result['width']);
+	}
 }

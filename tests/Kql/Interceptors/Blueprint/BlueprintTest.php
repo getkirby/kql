@@ -1,8 +1,8 @@
 <?php
 
-namespace Kirby\Kql\Interceptors\Cms;
+namespace Kirby\Kql\Interceptors\Blueprint;
 
-use Kirby\Cms\Blueprint as BlueprintObject;
+use Kirby\Blueprint\Blueprint as BlueprintObject;
 use Kirby\Cms\Page;
 use Kirby\Kql\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -26,16 +26,10 @@ class BlueprintTest extends TestCase
 							]
 						],
 						[
-							'width'    => '1/3',
-							'sections' => [
-								'meta' => [
-									'type'   => 'fields',
-									'fields' => [
-										'date' => ['type' => 'date'],
-										'tags' => ['type' => 'tags']
-									]
-								],
-								'gallery' => ['type' => 'files']
+							'width'  => '1/3',
+							'fields' => [
+								'date' => ['type' => 'date'],
+								'tags' => ['type' => 'tags']
 							]
 						]
 					]
@@ -56,22 +50,20 @@ class BlueprintTest extends TestCase
 		$this->assertSame(['text', 'date', 'tags', 'description'], array_keys($fields));
 	}
 
-	public function testSections(): void
-	{
-		$this->assertSame(
-			['content-col-0-fields', 'meta', 'gallery', 'seo-fields'],
-			$this->blueprint()->sections()
-		);
-	}
-
 	public function testTab(): void
 	{
 		$tab = $this->blueprint()->tab('content');
 
 		$this->assertSame('content', $tab['name']);
 		$this->assertSame('Content', $tab['label']);
-		$this->assertSame(['content-col-0-fields'], $tab['columns'][0]['sections']);
-		$this->assertSame(['meta', 'gallery'], $tab['columns'][1]['sections']);
+		$this->assertSame(['text'], $tab['columns'][0]['fields']);
+		$this->assertSame(['date', 'tags'], $tab['columns'][1]['fields']);
+	}
+
+	public function testTabDefault(): void
+	{
+		$tab = $this->blueprint()->tab();
+		$this->assertSame('content', $tab['name']);
 	}
 
 	public function testTabMissing(): void
@@ -84,7 +76,7 @@ class BlueprintTest extends TestCase
 		$tabs = $this->blueprint()->tabs();
 
 		$this->assertSame(['content', 'seo'], array_keys($tabs));
-		$this->assertSame(['seo-fields'], $tabs['seo']['columns'][0]['sections']);
+		$this->assertSame(['description'], $tabs['seo']['columns'][0]['fields']);
 	}
 
 	public function testToArray(): void
@@ -93,7 +85,7 @@ class BlueprintTest extends TestCase
 
 		$this->assertSame('test', $result['name']);
 		$this->assertSame('Test', $result['title']);
-		$this->assertSame(['content-col-0-fields', 'meta', 'gallery', 'seo-fields'], $result['sections']);
+		$this->assertArrayNotHasKey('sections', $result);
 		$this->assertSame(['content', 'seo'], array_keys($result['tabs']));
 	}
 }

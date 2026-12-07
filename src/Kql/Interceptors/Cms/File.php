@@ -4,6 +4,7 @@ namespace Kirby\Kql\Interceptors\Cms;
 
 use Kirby\Cms\App;
 use Kirby\Exception\PermissionException;
+use Kirby\Image\Darkroom;
 
 class File extends Model
 {
@@ -143,21 +144,11 @@ class File extends Model
 			return $options;
 		}
 
-		return array_intersect_key($options, array_flip([
-			'autoOrient',
-			'blur',
-			'bw',
-			'crop',
-			'format',
-			'grayscale',
-			'greyscale',
-			'height',
-			'interlace',
-			'quality',
-			'scaleHeight',
-			'scaleWidth',
-			'sharpen',
-			'width'
-		]));
+		return array_intersect_key($options, [
+			...Darkroom::defaultOptions(),
+			'bw'        => true,
+			'greyscale' => true,
+			'interlace' => true,
+		]);
 	}
 }

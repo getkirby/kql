@@ -8,6 +8,7 @@ use Kirby\Cms\Page;
 use Kirby\Cms\User;
 use Kirby\Exception\PermissionException;
 use Kirby\Filesystem\Dir;
+use Kirby\Kql\Interceptors\Interceptor;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -35,7 +36,7 @@ class ReadmeEditorUser extends User
 {
 }
 
-class ReadmeSystemInterceptor extends \Kirby\Kql\Interceptors\Interceptor
+class ReadmeSystemInterceptor extends Interceptor
 {
 	public const CLASS_ALIAS = 'system';
 

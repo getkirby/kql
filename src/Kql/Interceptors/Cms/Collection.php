@@ -34,13 +34,11 @@ class Collection extends Interceptor
 			'keys',
 			'last',
 			'limit',
-			'next',
 			'not',
 			'nth',
 			'offset',
 			'pagination',
 			'pluck',
-			'prev',
 			'shuffle',
 			'slice',
 			'sortBy',
@@ -140,7 +138,7 @@ class Collection extends Interceptor
 		foreach ($this->object as $key => $item) {
 			$value = $this->itemAttribute($item, $attribute);
 
-			if (!$value) {
+			if ($value === null || $value === false || $value === []) {
 				throw new InvalidArgumentException('Invalid grouping value for key: ' . $key);
 			}
 

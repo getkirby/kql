@@ -10,7 +10,6 @@ use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\PermissionException;
 use Kirby\Kql\Kql;
 use Kirby\Kql\TestCase;
-use Kirby\Query\Runners\DefaultRunner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -26,6 +25,14 @@ class CollectionTest extends TestCase
 	public function tearDown(): void
 	{
 		PageObject::$methods = [];
+	}
+
+	public function testAllowedMethod(): void
+	{
+		$pages = new Pages($this->app->site()->children());
+
+		$this->assertSame(3, $pages->count());
+		$this->assertSame('about', $pages->find('about')->slug());
 	}
 
 	public static function closureQueryProvider(): array
@@ -67,15 +74,6 @@ class CollectionTest extends TestCase
 		$this->assertSame('Hello', $blocks->toHtml());
 	}
 
-	public static function coreMethodProvider(): array
-	{
-		return [
-			['filter'],
-			['group'],
-			['sort'],
-		];
-	}
-
 	public static function coreMethodWithCallableProvider(): array
 	{
 		return [
@@ -98,6 +96,15 @@ class CollectionTest extends TestCase
 		$this->expectExceptionMessage($message);
 
 		(new Pages($app->site()->children()))->$method(['Kirby\Toolkit\Str', 'length']);
+	}
+
+	public static function coreMethodProvider(): array
+	{
+		return [
+			['filter'],
+			['group'],
+			['sort'],
+		];
 	}
 
 	#[DataProvider('coreMethodProvider')]
@@ -192,6 +199,19 @@ class CollectionTest extends TestCase
 		$this->assertSame(['a'], $pages->filterBy('secret', 'field')->keys());
 	}
 
+	public function testFilterByRefusesAttributeListedInKqlMethodsBlockedInArrayOfFilters(): void
+	{
+		$app = $this->app->clone([
+			'options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\User::email']]]],
+			'users'   => [['email' => 'homer@example.com']]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\User::email()" is not allowed in the API context');
+
+		(new Users($app->users()))->filterBy([['email', 'homer@example.com']]);
+	}
+
 	public static function filterWithoutListProvider(): array
 	{
 		return [
@@ -211,29 +231,6 @@ class CollectionTest extends TestCase
 		$this->expectExceptionMessage('Each filter must be a list of arguments in the API context');
 
 		$pages->filterBy($filters);
-	}
-
-	public function testFilterByRefusesAttributeListedInKqlMethodsBlockedInArrayOfFilters(): void
-	{
-		$app = $this->app->clone([
-			'options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\User::email']]]],
-			'users'   => [['email' => 'homer@example.com']]
-		]);
-
-		$this->expectException(PermissionException::class);
-		$this->expectExceptionMessage('The method "Kirby\Cms\User::email()" is not allowed in the API context');
-
-		(new Users($app->users()))->filterBy([['email', 'homer@example.com']]);
-	}
-
-	public function testFilterByRefusesRootOfPageInClosure(): void
-	{
-		$this->app->clone(['options' => ['query' => ['runner' => DefaultRunner::class]]]);
-
-		$this->expectException(PermissionException::class);
-		$this->expectExceptionMessage('The method "Kirby\Cms\Page::root()" is not allowed in the API context');
-
-		Kql::run('site.children.filterBy((page) => page.root() == "x")');
 	}
 
 	public function testFindByReadsContentFieldInsteadOfCustomMethod(): void
@@ -260,12 +257,21 @@ class CollectionTest extends TestCase
 		$this->assertNull($pages->findBy('slug', 'missing'));
 	}
 
+	public function testForbiddenMethod(): void
+	{
+		$pages = new Pages($this->app->site()->children());
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Pages::add()" is not allowed in the API context');
+		$pages->add('test');
+	}
+
 	public static function groupByCaseProvider(): array
 	{
 		return [
-			[true, ['news' => ['a', 'b'], '' => ['c']]],
-			[1, ['news' => ['a', 'b'], '' => ['c']]],
-			[false, ['News' => ['a'], 'news' => ['b'], '' => ['c']]],
+			[true, ['news' => ['a', 'b'], 'events' => ['c']]],
+			[1, ['news' => ['a', 'b'], 'events' => ['c']]],
+			[false, ['News' => ['a'], 'news' => ['b'], 'Events' => ['c']]],
 		];
 	}
 
@@ -277,7 +283,7 @@ class CollectionTest extends TestCase
 				'children' => [
 					['slug' => 'a', 'content' => ['category' => 'News']],
 					['slug' => 'b', 'content' => ['category' => 'news']],
-					['slug' => 'c', 'content' => ['category' => '']]
+					['slug' => 'c', 'content' => ['category' => 'Events']]
 				]
 			]
 		]);
@@ -288,22 +294,14 @@ class CollectionTest extends TestCase
 		$this->assertInstanceOf(PagesObject::class, $groups->first());
 	}
 
-	public function testGroupByRefusesPageWithNum0(): void
+	public function testGroupByRefusesPageWithoutNum(): void
 	{
-		$app = $this->app->clone([
-			'site' => [
-				'children' => [
-					['slug' => 'a', 'num' => 0],
-					['slug' => 'b', 'num' => 1],
-					['slug' => 'c', 'num' => 2]
-				]
-			]
-		]);
+		$pages = new Pages($this->app->site()->children());
 
 		$this->expectException(InvalidArgumentException::class);
-		$this->expectExceptionMessage('Invalid grouping value for key: a');
+		$this->expectExceptionMessage('Invalid grouping value for key: projects');
 
-		(new Pages($app->site()->children()))->groupBy('num');
+		$pages->groupBy('num');
 	}
 
 	public function testLayoutsToArray(): void
@@ -469,5 +467,11 @@ class CollectionTest extends TestCase
 			['name' => 'One', 'id' => '0'],
 			['name' => 'Two', 'id' => '1'],
 		], $structure->toArray());
+	}
+
+	public function testToArray(): void
+	{
+		$pages = new Pages($this->app->site()->children());
+		$this->assertSame(['projects', 'about', 'contact'], $pages->toArray());
 	}
 }

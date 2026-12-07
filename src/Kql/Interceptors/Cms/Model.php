@@ -3,11 +3,10 @@
 namespace Kirby\Kql\Interceptors\Cms;
 
 use Kirby\Cms\App;
-use Kirby\Content\Version as VersionObject;
 use Kirby\Exception\PermissionException;
 use Kirby\Kql\Interceptor;
 
-class Model extends Interceptor
+abstract class Model extends Interceptor
 {
 	public const CLASS_ALIAS = 'model';
 
@@ -83,6 +82,15 @@ class Model extends Interceptor
 		];
 	}
 
+	protected function allowedMethodsForParents()
+	{
+		return [
+			'parent',
+			'parentId',
+			'site',
+		];
+	}
+
 	protected function allowedMethodsForSiblings()
 	{
 		return [
@@ -100,15 +108,6 @@ class Model extends Interceptor
 		];
 	}
 
-	protected function allowedMethodsForParents()
-	{
-		return [
-			'parent',
-			'parentId',
-			'site',
-		];
-	}
-
 	/**
 	 * Kirby calls any other date handler as a function
 	 */
@@ -123,13 +122,9 @@ class Model extends Interceptor
 		return $this->object->modified(...$args);
 	}
 
-	/**
-	 * Returns the permissions as array, as the
-	 * permissions object has no interceptor
-	 */
 	protected function permissions(): array
 	{
-		return $this->object->permissions()->toArray();
+		return $this->object->guards()->availability();
 	}
 
 	/**
@@ -155,12 +150,10 @@ class Model extends Interceptor
 			$this->forbiddenMethod('version');
 		}
 
-		// Kirby 3 and 4 return the content field of that name
 		$version = $this->object->version($versionId);
 
 		// without authentication, queries reach all content
 		if (
-			$version instanceof VersionObject &&
 			$version->id()->is('changes') === true &&
 			App::instance()->user() === null &&
 			App::instance()->option('kql.auth') !== false

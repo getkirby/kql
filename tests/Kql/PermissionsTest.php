@@ -4,7 +4,6 @@ namespace Kirby\Kql;
 
 use Exception;
 use Kirby\Cms\App;
-use Kirby\Cms\ModelPermissions;
 use Kirby\Kql\Interceptors\Cms\Collection;
 use Kirby\Query\Query as BaseQuery;
 use Kirby\Toolkit\Collection as BaseCollection;
@@ -26,8 +25,6 @@ class PermissionsTest extends TestCase
 {
 	public function setUp(): void
 	{
-		ModelPermissions::$cache = [];
-
 		$this->app = new App([
 			'roots' => [
 				'index' => '/dev/null'
@@ -86,7 +83,6 @@ class PermissionsTest extends TestCase
 	public function tearDown(): void
 	{
 		Interceptor::$permissions = false;
-		ModelPermissions::$cache = [];
 
 		parent::tearDown();
 	}
@@ -154,14 +150,6 @@ class PermissionsTest extends TestCase
 		$this->assertSame(1, $this->query('site.index.count'));
 	}
 
-	public function testInaccessibleUserIsLikeMissingUser(): void
-	{
-		$this->assertNull($this->query('kirby.user("admin@getkirby.com")'));
-		$this->assertNull($this->query('user("admin")'));
-		$this->assertNull($this->query('page("about").author.toUser'));
-		$this->assertSame([], $this->query('page("about").author.toUsers.pluck("email")'));
-	}
-
 	public function testInaccessibleUserInChain(): void
 	{
 		$missing = null;
@@ -177,6 +165,14 @@ class PermissionsTest extends TestCase
 		$this->expectExceptionMessage($missing);
 
 		$this->query('kirby.user("admin@getkirby.com").email');
+	}
+
+	public function testInaccessibleUserIsLikeMissingUser(): void
+	{
+		$this->assertNull($this->query('kirby.user("admin@getkirby.com")'));
+		$this->assertNull($this->query('user("admin")'));
+		$this->assertNull($this->query('page("about").author.toUser'));
+		$this->assertSame([], $this->query('page("about").author.toUsers.pluck("email")'));
 	}
 
 	public function testQueriesApplyPermissionsToEachQuery(): void

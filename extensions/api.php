@@ -8,7 +8,7 @@ return [
 			[
 				'pattern' => 'query',
 				'method'  => 'POST|GET',
-				'auth'    => $kirby->option('kql.auth') === false ? false : true,
+				'auth'    => $kirby->option('kql.auth') !== false,
 				'action'  => function () use ($kirby) {
 					$input  = $kirby->request()->get();
 					$result = Kql::run(

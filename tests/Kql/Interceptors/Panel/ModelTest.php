@@ -9,6 +9,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(Model::class)]
 class ModelTest extends TestCase
 {
+	public function testDragTextReturnsMarkdownLinkForMarkdownType(): void
+	{
+		$app   = $this->app->clone(['options' => ['content' => ['uuid' => false]]]);
+		$panel = new Model($app->page('projects')->panel());
+
+		$this->assertSame('[projects](/projects)', $panel->dragText('markdown'));
+	}
+
 	public function testDragTextReturnsNullForSite(): void
 	{
 		$this->assertNull((new Model($this->app->site()->panel()))->dragText());
@@ -36,12 +44,16 @@ class ModelTest extends TestCase
 
 	public function testRefusesDragTextListedInKqlMethodsBlocked(): void
 	{
-		$app   = $this->app->clone(['options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Panel\Site::dragText']]]]]);
-		$panel = new Model($app->site()->panel());
-
-		$this->assertArrayNotHasKey('dragText', $panel->toArray());
+		$app = $this->app->clone(['options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Panel\Site::dragText']]]]]);
 
 		$this->expectException(PermissionException::class);
-		$panel->dragText();
+		(new Model($app->site()->panel()))->dragText();
+	}
+
+	public function testToArrayLeavesOutDragTextListedInKqlMethodsBlocked(): void
+	{
+		$app = $this->app->clone(['options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Panel\Site::dragText']]]]]);
+
+		$this->assertArrayNotHasKey('dragText', (new Model($app->site()->panel()))->toArray());
 	}
 }

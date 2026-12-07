@@ -11,11 +11,8 @@ use Kirby\Query\Runners\DefaultRunner;
  * Extends the core Query class with the KQL-specific
  * functionalities to intercept the segments chain calls
  *
- * @package   Kirby KQL
- * @author    Nico Hoffmann <nico@getkirby.com>
- * @link      https://getkirby.com
  * @copyright Bastian Allgeier
- * @license   https://getkirby.com/license
+ * @license   https://opensource.org/licenses/MIT
  */
 class Query extends BaseQuery
 {
@@ -33,29 +30,16 @@ class Query extends BaseQuery
 	];
 
 	/**
-	 * The AST runner caches the resolver of each query
-	 * together with the interceptor of the query that
-	 * created it; KQL keeps its own cache, so that it
-	 * never reuses a resolver of a core query, which
-	 * has no interceptor
-	 */
-	public static array $cache = [];
-
-	/**
-	 * KQL always uses the AST runner, which intercepts
+	 * KQL always uses the default runner, which intercepts
 	 * every part of the query, whatever runner the
-	 * `query.runner` option sets: the legacy runner
-	 * resolves the arguments of a method and the parts
-	 * of an expression with a core query, which has no
-	 * interceptor, and a custom runner might skip the
-	 * interceptor or share its cache with core queries
+	 * `query.runner` option sets: a custom runner
+	 * might skip the interceptor
 	 */
 	public function __construct(string|null $query = null)
 	{
 		parent::__construct($query);
 
-		$this->runner = DefaultRunner::for($this);
-
+		$this->runner         = DefaultRunner::for($this);
 		$this->runner->global = static::functions();
 	}
 

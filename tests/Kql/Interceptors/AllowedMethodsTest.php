@@ -25,10 +25,10 @@ class AllowedMethodsTest extends TestCase
 	 * Names answered by a subclass or `__call()`
 	 */
 	protected const UNDECLARED_NAMES = [
-		'Kirby\Cms\Blueprint'   => ['description', 'options'],
-		'Kirby\Cms\FileVersion' => ['template'],
-		'Kirby\Cms\Site'        => ['title'],
-		'Kirby\Panel\Model'     => ['dragText'],
+		'Kirby\Blueprint\Blueprint' => ['description', 'options'],
+		'Kirby\Cms\FileVersion'     => ['template'],
+		'Kirby\Cms\Site'            => ['title'],
+		'Kirby\Panel\Model'         => ['dragText'],
 	];
 
 	public static function interceptorProvider(): Generator
@@ -42,12 +42,6 @@ class AllowedMethodsTest extends TestCase
 
 			$relativeClass = str_replace('/', '\\', substr($path, 0, -4));
 			$reflection    = new ReflectionClass('Kirby\Kql\Interceptors\\' . $relativeClass);
-
-			// the model interceptor only serves as base
-			// class for the page, file, site and user
-			if ($relativeClass === 'Cms\\Model') {
-				continue;
-			}
 
 			if ($reflection->isAbstract() === false) {
 				yield [$relativeClass];
