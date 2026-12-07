@@ -88,6 +88,8 @@ Given a POST request to: `/api/query`
 
 ## Installation
 
+KQL 3.1 requires Kirby 5.6.4 or newer. For Kirby 6, please use [KQL 4](https://github.com/getkirby/kql/releases/tag/4.0.0).
+
 ### Manual
 
 [Download](https://github.com/getkirby/kql/releases) and copy this repository to `/site/plugins/kql` of your Kirby installation.
@@ -104,6 +106,10 @@ composer require getkirby/kql
 
 KQL adds a new `query` API endpoint to your Kirby API (i.e. `yoursite.com/api/query`). This endpoint [requires authentication](https://getkirby.com/docs/guide/api/authentication).
 
+Like the REST API, the endpoint respects the [permissions](https://getkirby.com/docs/guide/users/permissions) of the authenticated user. A page, file or user that their role cannot access is `null` in the result, as if it did not exist. Lists like `site.children` or `kirby.users` only hold the pages, files and users that their role can list.
+
+Counts and positions still take the pages, files and users into account that the role cannot list. Methods like `indexOf`, `isLast`, `hasNext` or `hasChildren` look at all siblings or children, and a collection that the site paginates itself, e.g. with `kirby.collection()`, keeps the `total` and `pages` of all its items in its pagination. None of them returns the hidden pages, files or users, or any of their data.
+
 You can switch off authentication in your config at your own risk:
 
 ```php
@@ -113,6 +119,8 @@ return [
   ]
 ];
 ```
+
+Without authentication, there is no user whose permissions could apply, so anyone can query all pages, files and users that KQL allows, including drafts and unsaved changes. The `kql()` helper in your PHP code also reaches all pages, files and users, but it only returns unsaved changes to logged-in users, unless `kql.auth` is `false`.
 
 ### Sending POST Requests
 
@@ -783,6 +791,10 @@ console.log(await response.json());
 
 KQL is very strict with allowed methods by default. Custom page methods, file methods or model methods are not allowed to make sure you don't miss an important security issue by accident. You can allow additional methods though.
 
+Field methods work differently: queries can call all core and custom field methods, including those from plugins. KQL refuses the core field methods that would run code or render values from the query, but it cannot know what a field method from a plugin does. If one renders content, creates thumbs or fetches URLs, block it with `kql.methods.blocked`, e.g. with `Kirby\Content\Field::myMethod` (see [Blocking Methods](#blocking-methods)).
+
+The same goes for global functions such as `page("about")`, `users` or `t("save")`: queries can call all of them, including those that plugins add to `Kirby\Query\Query::$entries`. KQL cannot know what a function from a plugin does. If one returns data that your API should not expose, block it with `kql.methods.blocked`, e.g. with `Kirby\Query\Query::myFunction` (see [Blocking Methods](#blocking-methods)).
+
 #### Allow List
 
 The most straight forward way is to define allowed methods in your config.
@@ -849,7 +861,9 @@ return [
 ];
 ```
 
-The entry also covers subclasses, so `Kirby\Cms\Page::url` is blocked for your page models as well. Core and custom field methods can be blocked the same way, e.g. with `Kirby\Content\Field::toPages` (`Kirby\Cms\Field::toPages` on Kirby 3). Blocking a core field method also blocks its aliases, such as `kt` for `kirbytext`.
+The entry also covers subclasses, so `Kirby\Cms\Page::url` is blocked for your page models as well. Core and custom field methods can be blocked the same way, e.g. with `Kirby\Content\Field::toPages`. Blocking a core field method also blocks its aliases, such as `kt` for `kirbytext`.
+
+Global functions are blocked with `Kirby\Query\Query` and their name, e.g. `Kirby\Query\Query::t` for `t("save")`. The functions that stand for a method of the app, such as `page("about")` or `users`, also follow the entries for `Kirby\Cms\App`, e.g. `Kirby\Cms\App::users`.
 
 ### Blocking Classes
 
@@ -960,6 +974,24 @@ return [
 ```
 
 Queries such as `kirby.system.isLocal` then call the method of the system object directly. This will introduce full access to all public class methods, for the class and its subclasses, unless an interceptor applies. This can be very risky though and you should avoid this if possible.
+
+### Values From the Query
+
+KQL renders and parses the values from your content, e.g. with `page.text.kirbytext` or `page.text.toBlocks.toHtml`. It does not do this with values that a query supplies itself, e.g. with `or("…")`, `value("…")` or the arguments of other field methods. The field methods `excerpt`, `kirbytags`, `kirbytext`, `kirbytextinline`, `markdown`, `permalinksToUrls`, `toBlocks`, `toEntries`, `toLayouts`, `toLink`, `toObject` and `toStructure`, and their aliases such as `kt`, refuse such values, even if you allow them in your config.
+
+### Thumbs
+
+Every thumb size writes a thumb job that its URL then renders. Queries can therefore only create thumbs from the presets in the `thumbs.presets` and `thumbs.srcsets` options of your config, e.g. with `file.thumb("card")` or `file.srcset("default")`. `resize`, `crop`, `blur` with a number of pixels, and `thumb` and `srcset` with options of their own are refused.
+
+If everyone who can send queries is trusted, you can allow any thumb in your config:
+
+```php
+return [
+  'kql' => [
+    'thumbs' => true
+  ]
+];
+```
 
 ### No Mutations
 

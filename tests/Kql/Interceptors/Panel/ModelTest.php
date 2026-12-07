@@ -22,6 +22,18 @@ class ModelTest extends TestCase
 		$this->assertSame('(link: projects text: projects)', $panel->dragText());
 	}
 
+	public function testImageIgnoresSettings(): void
+	{
+		$panel = new Model($this->app->site()->panel());
+
+		$this->assertSame($panel->image(), $panel->image(['{{ site.title }}']));
+	}
+
+	public function testImageReturnsNullForFalse(): void
+	{
+		$this->assertNull((new Model($this->app->site()->panel()))->image(false));
+	}
+
 	public function testRefusesDragTextListedInKqlMethodsBlocked(): void
 	{
 		$app   = $this->app->clone(['options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Panel\Site::dragText']]]]]);

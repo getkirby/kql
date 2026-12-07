@@ -4,8 +4,11 @@ namespace Kirby\Kql;
 
 use Closure;
 use Kirby\Cms\App;
+use Kirby\Cms\Collection as CmsCollection;
+use Kirby\Cms\User;
 use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\PermissionException;
+use Kirby\Toolkit\Collection;
 use Kirby\Toolkit\Str;
 use ReflectionClass;
 use ReflectionFunction;
@@ -26,6 +29,14 @@ use Throwable;
 abstract class Interceptor
 {
 	public const CLASS_ALIAS = null;
+
+	/**
+	 * Whether queries only reach the models that the
+	 * current user may access or list, like in the
+	 * REST API of the core; the query endpoint of the
+	 * API turns it on, see `Kql::run()`
+	 */
+	public static bool $permissions = false;
 
 	protected $toArray = [];
 
@@ -103,8 +114,48 @@ abstract class Interceptor
 	}
 
 	/**
+	 * Refuses a search if it would read anything the
+	 * allow and block lists refuse for one of the items:
+	 * Kirby searches their content and id, and of users
+	 * also their name, email and role
+	 * @throws PermissionException
+	 */
+	protected static function ensureSearchable(CmsCollection $items): void
+	{
+		$checked = [];
+
+		foreach ($items as $item) {
+			// the allow and block lists apply per class
+			if (is_object($item) === false || isset($checked[$item::class]) === true) {
+				continue;
+			}
+
+			$checked[$item::class] = true;
+			$interceptor           = static::replace($item);
+
+			// objects of allowed classes have no interceptor
+			if ($interceptor instanceof self === false) {
+				continue;
+			}
+
+			$methods = ['content', 'id'];
+
+			if ($item instanceof User) {
+				$methods = [...$methods, 'email', 'name', 'role'];
+			}
+
+			foreach ($methods as $method) {
+				if ($interceptor->isAllowedMethod($method) === false) {
+					$interceptor->forbiddenMethod($method);
+				}
+			}
+		}
+	}
+
+	/**
 	 * Throws exception for accessing a restricted method
 	 * @throws \Kirby\Exception\PermissionException
+	 * @return never
 	 */
 	protected function forbiddenMethod(string $method)
 	{
@@ -221,6 +272,27 @@ abstract class Interceptor
 			$reflection->getDeclaringClass()->getName() !== self::class;
 	}
 
+	/**
+	 * Whether the current user may see the item in
+	 * a list, like in the REST API of the core
+	 */
+	protected static function isListable(mixed $item): bool
+	{
+		if (is_object($item) === false) {
+			return true;
+		}
+
+		if (method_exists($item, 'isListable') === true) {
+			return $item->isListable();
+		}
+
+		if (method_exists($item, 'isAccessible') === true) {
+			return $item->isAccessible();
+		}
+
+		return true;
+	}
+
 	protected static function isListed(array $names, string $option): bool
 	{
 		$list  = array_map('strtolower', App::instance()->option($option, []));
@@ -334,5 +406,31 @@ abstract class Interceptor
 	public function toResponse()
 	{
 		return $this->toArray();
+	}
+
+	/**
+	 * Returns the value as the current user may see it
+	 * in the REST API of the core: `null` for a model they
+	 * cannot access, like a model that does not exist,
+	 * and collections only with the models they may list
+	 */
+	public static function visible(mixed $value): mixed
+	{
+		if (self::$permissions === false || is_object($value) === false) {
+			return $value;
+		}
+
+		if ($value instanceof Collection) {
+			return $value->filter(fn ($item) => static::isListable($item));
+		}
+
+		if (
+			method_exists($value, 'isAccessible') === true &&
+			$value->isAccessible() === false
+		) {
+			return null;
+		}
+
+		return $value;
 	}
 }
