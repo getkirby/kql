@@ -306,6 +306,76 @@ class CollectionTest extends TestCase
 		(new Users($app->users()))->$method('email', 'homer@example.com');
 	}
 
+	public function testSearchFindsPagesByContent(): void
+	{
+		$app = $this->app->clone([
+			'site' => [
+				'children' => [
+					['slug' => 'a', 'content' => ['secret' => 'hunter2']],
+					['slug' => 'b', 'content' => ['secret' => 'other']]
+				]
+			]
+		]);
+
+		$pages = new Pages($app->site()->children());
+
+		$this->assertSame(['a'], $pages->search('hunter2', 'secret')->keys());
+	}
+
+	public function testSearchRefusesContentListedInKqlMethodsBlocked(): void
+	{
+		$app = $this->app->clone([
+			'options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\Page::content']]]],
+			'site'    => [
+				'children' => [
+					['slug' => 'a', 'content' => ['secret' => 'hunter2']]
+				]
+			]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Page::content()" is not allowed in the API context');
+
+		(new Pages($app->site()->children()))->search('hunter2', 'secret');
+	}
+
+	public function testSearchRefusesContentListedInKqlMethodsBlockedInQuery(): void
+	{
+		$this->app->clone([
+			'options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\Page::content']]]],
+			'site'    => [
+				'children' => [
+					['slug' => 'a', 'content' => ['secret' => 'hunter2']]
+				]
+			]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Page::content()" is not allowed in the API context');
+
+		Kql::run('site.children.search("hunt", "secret").first.id');
+	}
+
+	public function testSearchRefusesEmailListedInKqlMethodsBlocked(): void
+	{
+		$app = $this->app->clone([
+			'options' => [
+				'kql' => [
+					'methods' => [
+						'allowed' => ['Kirby\Cms\Users::search'],
+						'blocked' => ['Kirby\Cms\User::email']
+					]
+				]
+			],
+			'users' => [['email' => 'homer@example.com']]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\User::email()" is not allowed in the API context');
+
+		(new Users($app->users()))->search('homer', 'email');
+	}
+
 	public function testSortBySortsDescendingWithDesc(): void
 	{
 		$pages = new Pages($this->app->site()->children());
