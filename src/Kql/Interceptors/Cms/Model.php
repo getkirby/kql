@@ -127,6 +127,17 @@ abstract class Model extends Interceptor
 		return $this->object->guards()->availability();
 	}
 
+	/**
+	 * Kirby searches the index of the model and reads the
+	 * searched values from the pages themselves, past
+	 * the allow and block lists
+	 */
+	protected function search(...$args)
+	{
+		static::ensureSearchable($this->object->index());
+		return $this->object->search(...$args);
+	}
+
 	protected function uuid(): string|null
 	{
 		return $this->object->uuid()?->toString();

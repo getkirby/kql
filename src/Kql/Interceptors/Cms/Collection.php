@@ -166,6 +166,16 @@ class Collection extends Interceptor
 		return (new BaseCollection($values))->pluck($attribute, ...$args);
 	}
 
+	/**
+	 * Kirby reads the searched values from the items
+	 * themselves, past the allow and block lists
+	 */
+	protected function search(...$args)
+	{
+		static::ensureSearchable($this->object);
+		return $this->object->search(...$args);
+	}
+
 	protected function sortBy(...$args)
 	{
 		foreach ($args as $index => $arg) {
