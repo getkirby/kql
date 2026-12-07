@@ -4,6 +4,8 @@ namespace Kirby\Kql;
 
 use Closure;
 use Kirby\Cms\App;
+use Kirby\Cms\Collection as CmsCollection;
+use Kirby\Cms\User;
 use Kirby\Exception\InvalidArgumentException;
 use Kirby\Exception\PermissionException;
 use Kirby\Toolkit\Collection;
@@ -109,6 +111,45 @@ abstract class Interceptor
 	protected static function classNames(object $object): array
 	{
 		return [$object::class, ...array_values(class_parents($object))];
+	}
+
+	/**
+	 * Refuses a search if it would read anything the
+	 * allow and block lists refuse for one of the items:
+	 * Kirby searches their content and id, and of users
+	 * also their name, email and role
+	 * @throws PermissionException
+	 */
+	protected static function ensureSearchable(CmsCollection $items): void
+	{
+		$checked = [];
+
+		foreach ($items as $item) {
+			// the allow and block lists apply per class
+			if (is_object($item) === false || isset($checked[$item::class]) === true) {
+				continue;
+			}
+
+			$checked[$item::class] = true;
+			$interceptor           = static::replace($item);
+
+			// objects of allowed classes have no interceptor
+			if ($interceptor instanceof self === false) {
+				continue;
+			}
+
+			$methods = ['content', 'id'];
+
+			if ($item instanceof User) {
+				$methods = [...$methods, 'email', 'name', 'role'];
+			}
+
+			foreach ($methods as $method) {
+				if ($interceptor->isAllowedMethod($method) === false) {
+					$interceptor->forbiddenMethod($method);
+				}
+			}
+		}
 	}
 
 	/**
