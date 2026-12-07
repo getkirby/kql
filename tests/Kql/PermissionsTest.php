@@ -179,6 +179,19 @@ class PermissionsTest extends TestCase
 		$this->query('kirby.user("admin@getkirby.com").email');
 	}
 
+	public function testQueriesApplyPermissionsToEachQuery(): void
+	{
+		$input = [
+			'queries' => [
+				'children' => 'site.children.pluck("id")',
+				'secret'   => 'page("secret")'
+			]
+		];
+
+		$this->assertSame(['about', 'hidden', 'secret'], Kql::run($input)['children']);
+		$this->assertSame(['children' => ['about'], 'secret' => null], $this->query($input));
+	}
+
 	public function testRolesOnlyHoldTheAccessibleRoles(): void
 	{
 		$this->assertSame(['admin', 'editor'], Kql::run('kirby.roles.pluck("id")'));
@@ -210,6 +223,13 @@ class PermissionsTest extends TestCase
 		);
 
 		$this->assertSame('secret', Kql::run('page("secret").slug'));
+	}
+
+	public function testSearchOnlyFindsListablePages(): void
+	{
+		$this->assertSame(['hidden'], Kql::run('site.search("hidden").pluck("id")'));
+		$this->assertSame([], $this->query('site.search("hidden").pluck("id")'));
+		$this->assertSame(0, $this->query('site.search("secret").count'));
 	}
 
 	public function testSelectFiltersCollections(): void
