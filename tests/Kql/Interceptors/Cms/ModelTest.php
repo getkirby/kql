@@ -68,6 +68,42 @@ class ModelTest extends TestCase
 		(new Page($app->page('projects')))->version();
 	}
 
+	public function testSearchFindsPagesInIndex(): void
+	{
+		$app = $this->app->clone([
+			'site' => [
+				'children' => [
+					[
+						'slug'     => 'a',
+						'children' => [
+							['slug' => 'c', 'content' => ['secret' => 'hunter2']]
+						]
+					],
+					['slug' => 'b']
+				]
+			]
+		]);
+
+		$this->assertSame(['a/c'], (new Site($app->site()))->search('hunter2', 'secret')->keys());
+	}
+
+	public function testSearchRefusesIndexWithContentListedInKqlMethodsBlocked(): void
+	{
+		$app = $this->app->clone([
+			'options' => ['kql' => ['methods' => ['blocked' => ['Kirby\Cms\Page::content']]]],
+			'site'    => [
+				'children' => [
+					['slug' => 'a', 'content' => ['secret' => 'hunter2']]
+				]
+			]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\Page::content()" is not allowed in the API context');
+
+		(new Site($app->site()))->search('hunter2', 'secret');
+	}
+
 	public function testUuidReturnsNullWithContentUuidFalse(): void
 	{
 		$app = $this->app->clone(['options' => ['content' => ['uuid' => false]]]);
