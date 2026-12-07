@@ -56,6 +56,16 @@ class Collection extends Interceptor
 		}
 	}
 
+	/**
+	 * Kirby's method behind `filterBy()`, in case the
+	 * allow list from the config lists it, with the
+	 * same checks as `filterBy()`
+	 */
+	protected function filter($attribute, ...$args)
+	{
+		return $this->filterBy($attribute, ...$args);
+	}
+
 	protected function filterBy($attribute, ...$args)
 	{
 		// Kirby applies an array of filters one after the other
@@ -101,6 +111,16 @@ class Collection extends Interceptor
 		}
 
 		return null;
+	}
+
+	/**
+	 * Kirby's method behind `groupBy()`, in case the
+	 * allow list from the config lists it, with the
+	 * same checks as `groupBy()`
+	 */
+	protected function group($attribute, $caseInsensitive = true)
+	{
+		return $this->groupBy($attribute, $caseInsensitive);
 	}
 
 	protected function groupBy($attribute, $caseInsensitive = true)
@@ -174,6 +194,16 @@ class Collection extends Interceptor
 	{
 		static::ensureSearchable($this->object);
 		return $this->object->search(...$args);
+	}
+
+	/**
+	 * Kirby's method behind `sortBy()`, in case the
+	 * allow list from the config lists it, with the
+	 * same checks as `sortBy()`
+	 */
+	protected function sort(...$args)
+	{
+		return $this->sortBy(...$args);
 	}
 
 	protected function sortBy(...$args)

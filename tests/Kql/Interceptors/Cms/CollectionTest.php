@@ -74,6 +74,83 @@ class CollectionTest extends TestCase
 		$this->assertSame('Hello', $blocks->toHtml());
 	}
 
+	public static function coreMethodWithCallableProvider(): array
+	{
+		return [
+			['filter', 'Each filter must be a list of arguments in the API context'],
+			['group', 'The attribute must be a string in the API context'],
+			['sort', 'The attribute must be a string in the API context'],
+		];
+	}
+
+	#[DataProvider('coreMethodWithCallableProvider')]
+	public function testCoreMethodRefusesArrayThatNamesStaticMethod(
+		string $method,
+		string $message
+	): void {
+		$app = $this->app->clone([
+			'options' => ['kql' => ['methods' => ['allowed' => ['Kirby\Cms\Pages::' . $method]]]]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage($message);
+
+		(new Pages($app->site()->children()))->$method(['Kirby\Toolkit\Str', 'length']);
+	}
+
+	public static function coreMethodProvider(): array
+	{
+		return [
+			['filter'],
+			['group'],
+			['sort'],
+		];
+	}
+
+	#[DataProvider('coreMethodProvider')]
+	public function testCoreMethodRefusesAttributeListedInKqlMethodsBlocked(string $method): void
+	{
+		$app = $this->app->clone([
+			'options' => [
+				'kql' => [
+					'methods' => [
+						'allowed' => ['Kirby\Cms\Users::' . $method],
+						'blocked' => ['Kirby\Cms\User::email']
+					]
+				]
+			],
+			'users' => [['email' => 'homer@example.com']]
+		]);
+
+		$this->expectException(PermissionException::class);
+		$this->expectExceptionMessage('The method "Kirby\Cms\User::email()" is not allowed in the API context');
+
+		(new Users($app->users()))->$method('email');
+	}
+
+	public function testCoreMethodsWithAllowedConfig(): void
+	{
+		$app = $this->app->clone([
+			'options' => [
+				'kql' => [
+					'methods' => [
+						'allowed' => [
+							'Kirby\Cms\Pages::filter',
+							'Kirby\Cms\Pages::group',
+							'Kirby\Cms\Pages::sort'
+						]
+					]
+				]
+			]
+		]);
+
+		$pages = new Pages($app->site()->children());
+
+		$this->assertSame(['about'], $pages->filter('slug', 'about')->keys());
+		$this->assertSame(['projects', 'about', 'contact'], $pages->group('slug')->keys());
+		$this->assertSame(['projects', 'contact', 'about'], $pages->sort('slug', 'desc')->keys());
+	}
+
 	public function testFilesTemplate(): void
 	{
 		$app = $this->app->clone([
